@@ -9,9 +9,13 @@ import {
   type List,
   type Rating,
 } from "../core/schema";
+import { infoLine } from "../core/info";
 import { sourceHost } from "../core/source";
+import { coverKey } from "../lookup/service";
 import { MAX_NOTES_LENGTH, MAX_TAG_LENGTH, MAX_TITLE_LENGTH, normalizeTag } from "../core/text";
 import type { Actions } from "./App";
+import type { Covers } from "./covers";
+import { DetailsField } from "./DetailsField";
 import { faviconUrl } from "./favicon";
 
 const RATINGS = Array.from({ length: MAX_RATING }, (_, i) => (i + 1) as Rating);
@@ -19,6 +23,7 @@ const RATINGS = Array.from({ length: MAX_RATING }, (_, i) => (i + 1) as Rating);
 export function ItemRow(props: {
   item: Item;
   lists: readonly List[];
+  covers: Covers;
   /** Shown when the panel lists items from all lists. */
   listName: string | undefined;
   selected: boolean;
@@ -31,6 +36,7 @@ export function ItemRow(props: {
   const { item, listName, selected, open } = props;
   const status = statusOf(item);
   const editorId = `edit-${item.id}`;
+  const cover = item.info ? props.covers.get(coverKey(item.info)) : undefined;
 
   return (
     <li class={`item item--${status}${selected ? " item--selected" : ""}`}>
@@ -43,11 +49,13 @@ export function ItemRow(props: {
             props.onSelect(e.currentTarget.checked);
           }}
         />
-        {item.source ? (
-          <img class="favicon" src={faviconUrl(item.source.url)} alt="" width={16} height={16} />
-        ) : (
-          <span class="favicon favicon--none" aria-hidden="true" />
-        )}
+        <span class="item__media">
+          {cover ? (
+            <img class="cover" src={cover} alt="" />
+          ) : item.source ? (
+            <img class="favicon" src={faviconUrl(item.source.url)} alt="" width={16} height={16} />
+          ) : null}
+        </span>
         <div class="item__main">
           <button
             type="button"
@@ -59,6 +67,7 @@ export function ItemRow(props: {
           >
             {item.title}
           </button>
+          {item.info && infoLine(item.info) && <div class="item__info">{infoLine(item.info)}</div>}
           <div class="item__meta">
             {status !== "planned" && (
               <span class={`pill pill--${status}`}>{STATUS_LABELS[status]}</span>
@@ -103,7 +112,15 @@ export function ItemRow(props: {
           </div>
         </div>
       </div>
-      {open && <ItemEditor id={editorId} item={item} lists={props.lists} actions={props.actions} />}
+      {open && (
+        <ItemEditor
+          id={editorId}
+          item={item}
+          lists={props.lists}
+          cover={cover}
+          actions={props.actions}
+        />
+      )}
     </li>
   );
 }
@@ -112,11 +129,13 @@ function ItemEditor({
   id,
   item,
   lists,
+  cover,
   actions,
 }: {
   id: string;
   item: Item;
   lists: readonly List[];
+  cover: string | undefined;
   actions: Actions;
 }) {
   const status = statusOf(item);
@@ -126,7 +145,7 @@ function ItemEditor({
   };
 
   return (
-    <div id={id} class="editor" role="group" aria-label={`Details of “${item.title}”`}>
+    <div id={id} class="editor" role="group" aria-label={`Edit “${item.title}”`}>
       <TextField
         label="Title"
         value={item.title}
@@ -172,6 +191,13 @@ function ItemEditor({
           ))}
         </div>
       </div>
+
+      <DetailsField
+        item={item}
+        list={lists.find((l) => l.id === item.listId)}
+        cover={cover}
+        actions={actions}
+      />
 
       <TagsField id={`${id}-tags`} tags={item.tags ?? []} onChange={(changes) => save(changes)} />
 

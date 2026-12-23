@@ -1,11 +1,13 @@
 import { browser } from "wxt/browser";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import type { Info } from "../core/info";
 import type { ItemChanges } from "../core/item";
 import { EMPTY_QUERY, allTags, queryItems, statusCounts, type Query } from "../core/query";
 import { STATUS_LABELS, type Item, type State } from "../core/schema";
 import { send } from "../messaging/client";
 import { BulkBar, Filters } from "./Controls";
 import { ItemRow } from "./ItemRow";
+import { useCovers } from "./covers";
 import { useLibrary } from "./library";
 import { NoticeBar, type Notice } from "./Notice";
 import { count } from "./text";
@@ -23,6 +25,10 @@ export interface Actions {
   update(ids: readonly string[], changes: ItemChanges, label?: string): Promise<string | undefined>;
   move(ids: readonly string[], listId: string): Promise<void>;
   remove(ids: readonly string[]): Promise<void>;
+  /** Applies looked-up details, or removes them with `null`. */
+  choose(itemId: string, info: Info | null): Promise<void>;
+  /** Looks the items up and applies exact matches. */
+  lookUp(ids: readonly string[]): Promise<void>;
 }
 
 export function App() {
@@ -35,6 +41,7 @@ export function App() {
   const searchBox = useRef<HTMLInputElement>(null);
 
   const state = library.status === "ready" ? library.state : undefined;
+  const covers = useCovers(state);
   const shown = useMemo(() => (state ? queryItems(state, query) : []), [state, query]);
 
   // Forget selections and filters that point at things deleted elsewhere.
@@ -127,6 +134,36 @@ export function App() {
         response.deleted === 1 && first ? `“${first.title}”` : count(response.deleted, "item");
       remember(`Deleted ${what}.`, response.items, true);
     },
+
+    async choose(itemId, info) {
+      const response = await send({ type: "setInfo", itemId, info });
+      if (!response.ok) {
+        showError(response.error);
+        return;
+      }
+      const title = response.item.title;
+      remember(
+        info ? `Added details to “${title}”.` : `Removed the details of “${title}”.`,
+        response.before,
+        !info,
+      );
+    },
+
+    async lookUp(ids) {
+      setNotice({ message: `Looking up ${count(ids.length, "item")}…` });
+      const response = await send({ type: "autoLookup", ids: [...ids] });
+      if (!response.ok) {
+        showError(response.error);
+        return;
+      }
+      const { found, notFound, skipped, failed, error } = response;
+      const parts = [`Found details for ${count(found, "item")}.`];
+      if (notFound) parts.push(`No exact match for ${notFound}: open them to choose.`);
+      if (skipped)
+        parts.push(`${skipped} skipped (already looked up, or the list holds other things).`);
+      if (error) parts.push(`${count(failed, "item")} not looked up: ${error}`);
+      setNotice({ message: parts.join(" "), ...(error && { error: true }) });
+    },
   };
 
   /* ------------------------------ keyboard ----------------------------- */
@@ -200,6 +237,7 @@ export function App() {
         }
         onMove={(listId) => void actions.move(selectedIds, listId)}
         onDelete={() => void actions.remove(selectedIds)}
+        onLookUp={() => void actions.lookUp(selectedIds)}
       />
 
       {shown.length === 0 ? (
@@ -211,6 +249,7 @@ export function App() {
               key={item.id}
               item={item}
               lists={library.state.lists}
+              covers={covers}
               listName={query.listId === undefined ? listNames.get(item.listId) : undefined}
               selected={selected.has(item.id)}
               open={openId === item.id}
