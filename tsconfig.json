@@ -2,7 +2,9 @@
   "extends": "./.wxt/tsconfig.json",
   "compilerOptions": {
     "types": ["node"],
-    "isolatedModules": true
+    "isolatedModules": true,
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact"
   },
   "include": ["src", "tests", "e2e", "*.config.ts", ".wxt/wxt.d.ts"]
 }

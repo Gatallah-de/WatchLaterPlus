@@ -13,9 +13,16 @@ export async function send<R extends Request>(request: R): Promise<Response<R>> 
   }
 }
 
-/** Calls `listener` whenever the stored data changes, from any page or the context menu. */
-export function onDataChanged(listener: () => void): void {
-  browser.storage.onChanged.addListener((changes, areaName) => {
+/**
+ * Calls `listener` whenever the stored data changes, from any page or the context menu.
+ * Returns a function that stops listening.
+ */
+export function onDataChanged(listener: () => void): () => void {
+  const onChanged = (changes: Record<string, unknown>, areaName: string) => {
     if (areaName === "local" && STATE_KEY in changes) listener();
-  });
+  };
+  browser.storage.onChanged.addListener(onChanged);
+  return () => {
+    browser.storage.onChanged.removeListener(onChanged);
+  };
 }

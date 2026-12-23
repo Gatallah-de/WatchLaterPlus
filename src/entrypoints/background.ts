@@ -11,6 +11,12 @@ export default defineBackground(() => {
   const store = createStore(browser.storage.local, browserEnv);
   const handle = createHandler(store, browserEnv);
 
+  // The toolbar button opens the library in the side panel. The setting persists, but setting
+  // it on every start keeps it right after an update from a version that had a popup.
+  browser.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch((error: unknown) => {
+    console.error("Could not make the toolbar button open the side panel", error);
+  });
+
   /* ------------------------------ messages ------------------------------ */
 
   browser.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {

@@ -25,18 +25,27 @@ const state: State = {
       createdAt: Date.UTC(2026, 0, 2),
       source: { url: "https://example.com/x,y", title: "Example" },
     },
-    { id: "1", listId: "m", title: "Alien", createdAt: Date.UTC(2026, 0, 1) },
+    {
+      id: "1",
+      listId: "m",
+      title: "Alien",
+      createdAt: Date.UTC(2026, 0, 1),
+      status: "done",
+      rating: 4,
+      notes: "Saw it twice.\nStill scary.",
+      tags: ["sci-fi", "horror"],
+    },
   ],
 };
 
 const BOM = String.fromCharCode(0xfeff);
 
 describe("exports", () => {
-  it("exports one list, newest first, with the source page", () => {
+  it("exports one list, newest first, with the source page and the details", () => {
     expect(listCsv(state, "m").split("\r\n")).toEqual([
-      `${BOM}title,added,source`,
-      `'=cmd,2026-01-02T00:00:00.000Z,"https://example.com/x,y"`,
-      "Alien,2026-01-01T00:00:00.000Z,",
+      `${BOM}title,added,source,status,rating,tags,notes`,
+      `'=cmd,2026-01-02T00:00:00.000Z,"https://example.com/x,y",Planned,,,`,
+      'Alien,2026-01-01T00:00:00.000Z,,Done,4,"sci-fi, horror","Saw it twice.\nStill scary."',
       "",
     ]);
   });
@@ -44,10 +53,10 @@ describe("exports", () => {
   it("exports all lists grouped in list order", () => {
     const lines = allListsCsv(state).split("\r\n");
     expect(lines.slice(0, 4)).toEqual([
-      `${BOM}list,title,added,source`,
-      `Movies,'=cmd,2026-01-02T00:00:00.000Z,"https://example.com/x,y"`,
-      "Movies,Alien,2026-01-01T00:00:00.000Z,",
-      'Books,"Dune, Part One",2026-01-03T00:00:00.000Z,',
+      `${BOM}list,title,added,source,status,rating,tags,notes`,
+      `Movies,'=cmd,2026-01-02T00:00:00.000Z,"https://example.com/x,y",Planned,,,`,
+      'Movies,Alien,2026-01-01T00:00:00.000Z,,Done,4,"sci-fi, horror","Saw it twice.\nStill scary."',
+      'Books,"Dune, Part One",2026-01-03T00:00:00.000Z,,Planned,,,',
     ]);
   });
 

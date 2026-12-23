@@ -3,7 +3,8 @@
  * data (see store/store.ts). Pages read and change data only through these.
  */
 
-import type { Item, List, Result, State } from "../core/schema";
+import { parseItem, type Details } from "../core/item";
+import { isRating, isStatus, type Item, type List, type Result, type State } from "../core/schema";
 import { parseSource, type Source } from "../core/source";
 
 export type Request =
@@ -12,6 +13,10 @@ export type Request =
   | { type: "createList"; name: string; addTitle?: string; source?: Source }
   | { type: "addItem"; listId: string; title: string; source?: Source }
   | { type: "deleteItems"; ids: string[] }
+  | { type: "updateItems"; ids: string[]; details: Details }
+  | { type: "moveItems"; ids: string[]; listId: string }
+  /** Undo: puts back items as an earlier response returned them (`items` or `before`). */
+  | { type: "restoreItems"; items: Item[] }
   /** Without `moveTo`, the list's items are deleted with it. */
   | { type: "deleteList"; id: string; moveTo?: string }
   /** Replaces all data with a JSON backup (any version). */
@@ -21,7 +26,10 @@ export interface Responses {
   getState: Result<{ state: State }>;
   createList: Result<{ list: List; item?: Item }>;
   addItem: Result<{ item: Item; added: boolean }>;
-  deleteItems: Result<{ deleted: number }>;
+  deleteItems: Result<{ deleted: number; items: Item[] }>;
+  updateItems: Result<{ updated: number; before: Item[] }>;
+  moveItems: Result<{ moved: number; skipped: number; before: Item[] }>;
+  restoreItems: Result<{ restored: number; skipped: number }>;
   deleteList: Result<{ deleted: number; moved: number }>;
   importState: Result<{ lists: number; items: number }>;
 }
@@ -50,6 +58,7 @@ export function parseRequest(message: unknown): Request | null {
   const m = message as Record<string, unknown>;
   const isString = (x: unknown): x is string => typeof x === "string";
   const optionalString = (x: unknown) => x === undefined || isString(x);
+  const isStrings = (x: unknown): x is string[] => Array.isArray(x) && x.every(isString);
   // A source the item cannot keep (a chrome:// page, say) is dropped; the item is still saved.
   const source = parseSource(m.source);
   const withSource = source ? { source } : {};
@@ -70,9 +79,20 @@ export function parseRequest(message: unknown): Request | null {
         ? { type: "addItem", listId: m.listId, title: m.title, ...withSource }
         : null;
     case "deleteItems":
-      return Array.isArray(m.ids) && m.ids.every(isString)
-        ? { type: "deleteItems", ids: m.ids }
+      return isStrings(m.ids) ? { type: "deleteItems", ids: m.ids } : null;
+    case "updateItems": {
+      const details = parseDetails(m.details);
+      return isStrings(m.ids) && details ? { type: "updateItems", ids: m.ids, details } : null;
+    }
+    case "moveItems":
+      return isStrings(m.ids) && isString(m.listId)
+        ? { type: "moveItems", ids: m.ids, listId: m.listId }
         : null;
+    case "restoreItems": {
+      if (!Array.isArray(m.items)) return null;
+      const items = m.items.map(parseItem);
+      return items.every((i) => i !== null) ? { type: "restoreItems", items } : null;
+    }
     case "deleteList":
       return isString(m.id) && optionalString(m.moveTo)
         ? { type: "deleteList", id: m.id, ...(isString(m.moveTo) && { moveTo: m.moveTo }) }
@@ -82,4 +102,36 @@ export function parseRequest(message: unknown): Request | null {
     default:
       return null;
   }
+}
+
+/** The {@link Details} of an `updateItems` request, or null if any field has the wrong type. */
+function parseDetails(raw: unknown): Details | null {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
+  const d = raw as Record<string, unknown>;
+  const details: Details = {};
+  const strings = (x: unknown): x is string[] =>
+    Array.isArray(x) && x.every((t) => typeof t === "string");
+  if (d.title !== undefined) {
+    if (typeof d.title !== "string") return null;
+    details.title = d.title;
+  }
+  if (d.status !== undefined) {
+    if (!isStatus(d.status)) return null;
+    details.status = d.status;
+  }
+  if (d.rating !== undefined) {
+    if (d.rating !== null && !isRating(d.rating)) return null;
+    details.rating = d.rating;
+  }
+  if (d.notes !== undefined) {
+    if (typeof d.notes !== "string") return null;
+    details.notes = d.notes;
+  }
+  for (const key of ["tags", "addTags", "removeTags"] as const) {
+    const value = d[key];
+    if (value === undefined) continue;
+    if (!strings(value)) return null;
+    details[key] = value;
+  }
+  return details;
 }

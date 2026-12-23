@@ -90,6 +90,44 @@ export function normalizeListName(input: string): string {
   return truncate(cleanText(input), MAX_LIST_NAME_LENGTH);
 }
 
+export const MAX_NOTES_LENGTH = 2000;
+export const MAX_TAG_LENGTH = 30;
+export const MAX_TAGS = 10;
+
+/**
+ * Notes keep their line breaks: each line is cleaned like a title, at most one blank line is
+ * kept between paragraphs, and the whole is trimmed. Returns "" when nothing is left.
+ */
+export function normalizeNotes(input: string): string {
+  const lines = input
+    .normalize("NFC")
+    .replace(ZERO_WIDTH, "")
+    .split(/\r\n|\r|\n/)
+    .map((line) => line.replace(/\s+/g, " ").trim());
+  return truncate(
+    lines
+      .join("\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim(),
+    MAX_NOTES_LENGTH,
+  );
+}
+
+/** Tags are lower case, without commas (they separate tags when typed), and short. */
+export function normalizeTag(input: string): string {
+  return truncate(cleanText(input.replace(/,/g, " ")).toLowerCase(), MAX_TAG_LENGTH);
+}
+
+/** Cleaned, without empty or repeated tags, in the order given, at most {@link MAX_TAGS}. */
+export function normalizeTags(input: readonly string[]): string[] {
+  const tags = new Set<string>();
+  for (const raw of input) {
+    const tag = normalizeTag(raw);
+    if (tag) tags.add(tag);
+  }
+  return [...tags].slice(0, MAX_TAGS);
+}
+
 /** A file name that is safe on Windows, macOS and Linux, keeping non-Latin letters. */
 export function safeFileName(name: string, fallback = "export"): string {
   const cleaned = cleanText(name)

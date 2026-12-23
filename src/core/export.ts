@@ -1,13 +1,17 @@
 /** CSV and JSON exports of the data. */
 
 import { toCsv, type CsvColumn } from "./csv";
-import type { Item, State } from "./schema";
+import { STATUS_LABELS, statusOf, type Item, type State } from "./schema";
 import { safeFileName } from "./text";
 
 const titleColumns: CsvColumn<Item>[] = [
   { header: "title", value: (i) => i.title },
   { header: "added", value: (i) => new Date(i.createdAt).toISOString() },
   { header: "source", value: (i) => i.source?.url ?? "" },
+  { header: "status", value: (i) => STATUS_LABELS[statusOf(i)] },
+  { header: "rating", value: (i) => (i.rating ? String(i.rating) : "") },
+  { header: "tags", value: (i) => (i.tags ?? []).join(", ") },
+  { header: "notes", value: (i) => i.notes ?? "" },
 ];
 
 /** One list's items, newest first. */

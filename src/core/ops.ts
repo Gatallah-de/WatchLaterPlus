@@ -12,8 +12,9 @@ import {
   type Result,
   type State,
 } from "./schema";
+import { makeItem, sameItem, type Details } from "./item";
 import type { Source } from "./source";
-import { normalizeListName, normalizeTitle, titleKey } from "./text";
+import { normalizeListName, normalizeTag, normalizeTitle, titleKey } from "./text";
 
 export function createList(state: State, name: string, env: Env): Change<Result<{ list: List }>> {
   const clean = normalizeListName(name);
@@ -44,19 +45,146 @@ export function addItem(
   const existing = state.items.find((i) => i.listId === listId && titleKey(i.title) === key);
   if (existing) return { state, result: { ok: true, item: existing, added: false } };
 
-  const fields = { id: env.newId(), listId, title: clean, createdAt: env.now() };
-  const item: Item = source ? { ...fields, source } : fields;
+  const item = makeItem({ id: env.newId(), listId, title: clean, createdAt: env.now(), source });
   return {
     state: { ...state, items: [item, ...state.items] },
     result: { ok: true, item, added: true },
   };
 }
 
-export function deleteItems(state: State, ids: readonly string[]): Change<{ deleted: number }> {
+/** Deletes items. The result holds the deleted items, so that {@link restoreItems} can undo it. */
+export function deleteItems(
+  state: State,
+  ids: readonly string[],
+): Change<{ deleted: number; items: Item[] }> {
   const remove = new Set(ids);
+  const removed = state.items.filter((i) => remove.has(i.id));
+  if (removed.length === 0) return { state, result: { deleted: 0, items: [] } };
   const items = state.items.filter((i) => !remove.has(i.id));
-  const deleted = state.items.length - items.length;
-  return { state: deleted ? { ...state, items } : state, result: { deleted } };
+  return { state: { ...state, items }, result: { deleted: removed.length, items: removed } };
+}
+
+/**
+ * Changes the status, rating, notes, tags or title of items. Several items can be changed at
+ * once, except their title. `before` holds the changed items as they were, for undo.
+ */
+export function updateItems(
+  state: State,
+  ids: readonly string[],
+  details: Details,
+): Change<Result<{ updated: number; before: Item[] }>> {
+  const targets = new Set(ids);
+  let title: string | undefined;
+  if (details.title !== undefined) {
+    if (ids.length !== 1) return { state, result: fail("Rename one item at a time.") };
+    title = normalizeTitle(details.title);
+    if (!title) return { state, result: fail("Give the item a title.") };
+    const item = state.items.find((i) => i.id === ids[0]);
+    const key = titleKey(title);
+    if (
+      item &&
+      state.items.some(
+        (i) => i.id !== item.id && i.listId === item.listId && titleKey(i.title) === key,
+      )
+    ) {
+      return { state, result: fail(`“${title}” is already in this list.`) };
+    }
+  }
+
+  const add = (details.addTags ?? []).map(normalizeTag);
+  const remove = new Set((details.removeTags ?? []).map(normalizeTag));
+  const before: Item[] = [];
+  const items = state.items.map((item) => {
+    if (!targets.has(item.id)) return item;
+    const tags = [...(details.tags ?? item.tags ?? []), ...add].filter(
+      (t) => !remove.has(normalizeTag(t)),
+    );
+    const next = makeItem({
+      ...item,
+      title: title ?? item.title,
+      status: details.status ?? item.status,
+      rating: details.rating === null ? undefined : (details.rating ?? item.rating),
+      notes: details.notes ?? item.notes,
+      tags,
+    });
+    if (sameItem(item, next)) return item;
+    before.push(item);
+    return next;
+  });
+  return {
+    state: before.length ? { ...state, items } : state,
+    result: { ok: true, updated: before.length, before },
+  };
+}
+
+/**
+ * Moves items to another list. An item whose title the target list already holds stays where
+ * it is and counts as skipped. `before` holds the moved items as they were, for undo.
+ */
+export function moveItems(
+  state: State,
+  ids: readonly string[],
+  listId: string,
+): Change<Result<{ moved: number; skipped: number; before: Item[] }>> {
+  if (!state.lists.some((l) => l.id === listId)) {
+    return { state, result: fail("That list no longer exists.") };
+  }
+  const targets = new Set(ids);
+  const keys = new Set(
+    state.items.filter((i) => i.listId === listId).map((i) => titleKey(i.title)),
+  );
+  const before: Item[] = [];
+  let skipped = 0;
+  const items = state.items.map((item) => {
+    if (!targets.has(item.id) || item.listId === listId) return item;
+    const key = titleKey(item.title);
+    if (keys.has(key)) {
+      skipped++;
+      return item;
+    }
+    keys.add(key);
+    before.push(item);
+    return makeItem({ ...item, listId });
+  });
+  return {
+    state: before.length ? { ...state, items } : state,
+    result: { ok: true, moved: before.length, skipped, before },
+  };
+}
+
+/**
+ * Puts items back as they were: the undo of the changes above. An item that still exists is
+ * replaced; a deleted one is inserted where its date puts it (the list is newest first). An
+ * item whose list is gone, or whose title another item in its list now has, is skipped.
+ */
+export function restoreItems(
+  state: State,
+  restore: readonly Item[],
+): Change<{ restored: number; skipped: number }> {
+  const listIds = new Set(state.lists.map((l) => l.id));
+  let items = [...state.items];
+  let restored = 0;
+  for (const item of restore) {
+    const key = titleKey(item.title);
+    const clash = items.some(
+      (i) => i.id !== item.id && i.listId === item.listId && titleKey(i.title) === key,
+    );
+    if (!listIds.has(item.listId) || clash) continue;
+    const index = items.findIndex((i) => i.id === item.id);
+    if (index >= 0) {
+      items[index] = item;
+    } else {
+      const at = items.findIndex((i) => i.createdAt < item.createdAt);
+      items = at < 0 ? [...items, item] : [...items.slice(0, at), item, ...items.slice(at)];
+    }
+    restored++;
+  }
+  const changed =
+    items.some((item, index) => item !== state.items[index]) || items.length !== state.items.length;
+  return {
+    state: changed ? { ...state, items } : state,
+    result: { restored, skipped: restore.length - restored },
+  };
 }
 
 /**

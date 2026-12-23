@@ -1,6 +1,14 @@
 /** What the background worker does for each {@link Request}. No browser APIs: testable as is. */
 
-import { addItem, createList, deleteItems, deleteList } from "../core/ops";
+import {
+  addItem,
+  createList,
+  deleteItems,
+  deleteList,
+  moveItems,
+  restoreItems,
+  updateItems,
+} from "../core/ops";
 import { fail, type Change, type Env, type Item, type List, type Result } from "../core/schema";
 import type { Source } from "../core/source";
 import { parseRequest, type Request, type Response } from "../messaging/protocol";
@@ -37,6 +45,14 @@ export function createHandler(store: Store, env: Env) {
         return store.update((s) => addItem(s, request, env));
       case "deleteItems": {
         const result = await store.update((s) => deleteItems(s, request.ids));
+        return { ok: true, ...result };
+      }
+      case "updateItems":
+        return store.update((s) => updateItems(s, request.ids, request.details));
+      case "moveItems":
+        return store.update((s) => moveItems(s, request.ids, request.listId));
+      case "restoreItems": {
+        const result = await store.update((s) => restoreItems(s, request.items));
         return { ok: true, ...result };
       }
       case "deleteList":

@@ -46,25 +46,6 @@ test("keeps all of 20 simultaneous saves", async ({ openPage }) => {
   await expect(options.getByRole("heading", { name: "Anime" })).toHaveText("Anime (20)");
 });
 
-test("popup lists saved items and deletes the selected ones", async ({ openPage }) => {
-  const options = await openPage("options.html");
-  for (const title of ["Alien", "Dune", "Heat"]) {
-    await send(options, { type: "addItem", listId: "movies", title });
-  }
-  const popup = await openPage("popup.html");
-  const deleteSelected = popup.locator("#deleteSelected");
-  await expect(popup.locator(".row .title")).toHaveText(["Heat", "Dune", "Alien"]);
-  await expect(deleteSelected).toBeDisabled();
-
-  await popup.getByText("Heat").click(); // the whole row is the checkbox's label
-  await popup.getByText("Alien").click();
-  await expect(deleteSelected).toHaveText("Delete 2 selected");
-  await deleteSelected.click();
-
-  await expect(popup.locator(".row .title")).toHaveText(["Dune"]);
-  await expect(deleteSelected).toBeDisabled();
-});
-
 test("restores a backup from version 1.x", async ({ openPage }) => {
   const options = await openPage("options.html");
   const backup = {
@@ -128,8 +109,5 @@ test("links each item to the page it was saved from", async ({ openPage }) => {
   const optionsLink = options.locator("#lists a.source");
   await expect(optionsLink).toHaveText("imdb.com");
   await expect(optionsLink).toHaveAttribute("href", url);
-
-  const popup = await openPage("popup.html");
-  await expect(popup.locator(".row .sub")).toHaveText("Movies · imdb.com");
-  await expect(popup.locator("a.source")).toHaveAttribute("rel", "noopener noreferrer");
+  await expect(optionsLink).toHaveAttribute("rel", "noopener noreferrer");
 });
