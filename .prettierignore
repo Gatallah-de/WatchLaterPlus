@@ -1,0 +1,6 @@
+package-lock.json
+.output/
+.wxt/
+playwright-report/
+test-results/
+public/

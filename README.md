@@ -1,163 +1,73 @@
 # WatchLater+
 
-**A Chrome (Manifest V3) extension for saving highlighted text into organized lists.**
+A Chrome extension for saving titles you come across on the web (movies, books, anime, anything)
+into lists. Highlight a title, right-click, choose a list. Everything stays on your device.
 
-This repository provides a modular, maintainable extension codebase with background scripts, content scripts, and a structured options page.  
-It is written in modern JavaScript (ES modules) with a focus on clean architecture and ease of contribution.
+> **Status:** being rebuilt as version 2. Milestone M1 (TypeScript foundation) is in place;
+> see [docs/architecture.md](docs/architecture.md) for the design and the roadmap.
 
----
+## Features
 
-## 📂 Project Structure
+- **Right-click to save:** _Add to WatchLater+ → Movies_ saves the selected text. _New list…_
+  creates a list and saves the selection to it.
+- **Clean titles:** whitespace, invisible characters and wrapping quotes are removed
+  (`„Dune“` → `Dune`), while titles like `(500) Days of Summer` are left alone. A title a list
+  already holds is not added twice, whatever its case or spacing.
+- **Popup:** everything you saved, newest first, with single and bulk delete.
+- **Settings page:** your lists with their items, new lists, deleting lists, CSV export per list
+  or for all lists, and JSON backup and restore. Backups from version 1.x can be restored.
+- **Private:** data is kept in `chrome.storage.local`. The extension makes no network requests.
 
+## Install from source
+
+Requires Node.js 22.13 or later.
+
+```bash
+git clone https://github.com/Gatallah-de/WatchLaterPlus.git
+cd WatchLaterPlus
+npm install
+npm run build
 ```
 
+Then open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose
+`.output/chrome-mv3`.
+
+Each CI run also uploads the built extension as `watchlater-plus-chrome` on its summary page:
+unzip it and load that folder.
+
+**Coming from 1.x?** The rebuilt extension is a separate unpacked extension, so it does not see
+the old one's data. Export a JSON backup from the old settings page and restore it in the new
+one.
+
+## Development
+
+| Command                         | What it does                                                     |
+| ------------------------------- | ---------------------------------------------------------------- |
+| `npm run dev`                   | WXT dev mode: rebuilds and reloads the extension on every change |
+| `npm run build` / `npm run zip` | Builds `.output/chrome-mv3` / a zip of it                        |
+| `npm test`                      | Unit tests (Vitest)                                              |
+| `npm run test:e2e`              | Builds, then runs the end-to-end tests in Chromium (Playwright)  |
+| `npm run check`                 | Formatting, lint, type check and unit tests, as CI runs them     |
+| `npm run format`                | Formats everything with Prettier                                 |
+
+The end-to-end tests need Playwright's Chromium once: `npx playwright install chromium`.
+Branded Chrome and Edge no longer load unpacked extensions from the command line, so the tests
+cannot use them.
+
+## Project layout
+
+```
 src/
-background/      # Background service worker (context menus, messaging)
-content/         # Content script (selection reading + in-page prompts)
-options/         # Options page (UI for lists, items, backup/restore)
-dom.js         # DOM helpers (h(), \$, slugify, downloadFile, etc.)
-events.js      # Event binding for forms, export/import, runtime listeners
-render.js      # Rendering logic for lists and items
-state.js       # State loading and caching
-index.js       # Entry point for options page
-popup/           # Toolbar popup UI (optional quick access)
-shared/          # Shared logic across components
-constants.js   # Default values, storage keys
-dedupe.js      # Helpers for title normalization & duplicate detection
-storage.js     # Storage API (getState, setState, createList, deleteList, etc.)
-exporters.js   # JSON/CSV export utilities
-assets/            # Icons
+  core/         pure logic: data model, migrations, changes, text clean-up, CSV/JSON export
+  store/        the only code that reads and writes storage
+  background/   request handling and the context menu (pure, unit-tested)
+  messaging/    typed requests between pages and the background worker
+  entrypoints/  WXT entry points: background worker, content script, popup, options
+  ui/           DOM helpers and the stylesheet
+tests/          unit tests, mirroring src/
+e2e/            Playwright tests against the built extension
+```
 
-````
+## License
 
----
-
-## 🛠 Development Setup
-
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/Gatallah-de/WatchLaterPlus.git
-   cd watchlater-plus
-````
-
-2. Load into Chrome:
-
-   * Open `chrome://extensions/`
-   * Enable **Developer mode**
-   * Click **Load unpacked** → select the project root
-
-3. (Optional) Use a bundler like [Vite](https://vitejs.dev/) or [esbuild](https://esbuild.github.io/) for automatic builds/minification.
-   The extension works directly without a build step.
-
----
-
-## ⚙️ Architecture & Design
-
-* **Manifest V3**
-
-  * Background service worker handles context menus and extension messaging.
-  * Uses `"type": "module"` for ES import/export.
-
-* **Storage layer (`shared/storage.js`)**
-
-  * Uses `chrome.storage.local`.
-  * Normalization guarantees:
-
-    * Unique, valid list IDs
-    * Deduplication (via `dedupe.js`)
-    * Default list seeding on first run
-  * Core API:
-
-    * `getState()`, `setState(state)`
-    * `createList(name)`, `deleteList(id, {cascade, moveToId})`
-    * `addItem({listId, title})`, `deleteMany(ids)`
-
-* **Background worker (`background/index.js`)**
-
-  * Initializes and refreshes context menus on install/startup.
-  * Handles context menu clicks to add or create lists.
-  * Routes messages between popup/options/content.
-
-* **Content script (`content/selection.js`)**
-
-  * Extracts highlighted text or focused input selection.
-  * Handles in-page prompts (`window.prompt`).
-
-* **Options page**
-
-  * **render.js**: Renders lists, items, and export buttons.
-  * **events.js**: Handles form submissions, import/export, runtime messages.
-  * **dom.js**: Utility functions (`h`, `$`, slugify, sanitize, downloadFile).
-  * **state.js**: Loads and caches state from storage.
-  * Supports list creation, deletion, CSV/JSON export, JSON import.
-
----
-
-## 🔌 Messaging API
-
-Background worker responds to:
-
-* `getState` → returns normalized state
-* `importState` → replace state, refresh menus
-* `createList` → create new list
-* `deleteList` → delete list (cascade or move items)
-* `deleteMany` → delete multiple items
-* `createListAndMaybeAdd` → create list and add one item (fallback UX)
-
----
-
-## 🧑‍💻 Contributing
-
-We welcome contributions! To keep the project consistent and maintainable:
-
-### Workflow
-
-1. Fork the repository
-2. Create a feature branch:
-
-   ```bash
-   git checkout -b feature/my-change
-   ```
-3. Commit changes (see style below)
-4. Push and open a Pull Request
-
-### Coding Style
-
-* **ES modules** only (`import` / `export`)
-* Use **async/await** instead of callbacks
-* Keep helpers **pure functions** where possible
-* Always **sanitize user input** with `sanitize()` before storing
-* Prefer small, single-purpose modules (`dom.js`, `render.js`, etc.)
-
-### Commit Messages
-
-Follow a clear convention:
-
-* `feat: add deleteList support in storage API`
-* `fix: normalize titles before CSV export`
-* `refactor: split options/index.js into modules`
-* `docs: update README with contribution guidelines`
-
-### Pull Requests
-
-* Keep PRs focused (one feature or fix at a time)
-* Include screenshots if you change UI
-* Ensure menus and storage still function after your change
-* Update README if you add/remove a feature
-
----
-
-## 🚀 Roadmap Ideas
-
-* Chrome sync support (`chrome.storage.sync`)
-* Item metadata (URL, notes, tags)
-* Enhanced popup (quick view, search)
-* Bulk item management (move/copy between lists)
-* Test suite for storage normalization and background logic
-
----
-
-## 📜 License
-
-MIT © 2025 George Atallah
-Free to use, modify, and distribute.
+[MIT](LICENSE) © 2025 George Atallah

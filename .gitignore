@@ -1,4 +1,7 @@
 node_modules/
-dist/
+.output/
+.wxt/
+playwright-report/
+test-results/
 .DS_Store
 Thumbs.db

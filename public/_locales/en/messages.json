@@ -1,0 +1,8 @@
+{
+  "ext_name": {
+    "message": "WatchLater+"
+  },
+  "ext_desc": {
+    "message": "Save highlighted titles (movies, books, anime) to your lists with a right-click. Stored only on your device; export to CSV or JSON."
+  }
+}
