@@ -4,8 +4,8 @@ A Chrome extension for saving titles you come across on the web (movies, books, 
 into lists. Highlight a title, right-click or press a shortcut, choose a list. Everything stays
 on your device.
 
-> **Status:** being rebuilt as version 2. Milestones M1 (foundation) and M2 (saving) are done;
-> see [docs/architecture.md](docs/architecture.md) for the design and the roadmap.
+> **Status:** being rebuilt as version 2. Milestones M1 (foundation), M2 (saving) and M3
+> (browsing) are done; see [docs/architecture.md](docs/architecture.md) for the design and the roadmap.
 
 ## Features
 
@@ -18,11 +18,15 @@ on your device.
 - **Clean titles:** whitespace, invisible characters and wrapping quotes are removed
   (`„Dune“` → `Dune`), while titles like `(500) Days of Summer` are left alone. A title a list
   already holds is not added twice, whatever its case or spacing.
-- **Popup:** everything you saved, newest first, with single and bulk delete.
+- **Side panel library:** the toolbar button opens everything you saved beside the page.
+  Search titles, notes, tags and sites; filter by list, status or tag; sort by date, title or
+  rating. Mark items planned, in progress or done, rate them, tag them, add notes, rename them
+  or move them to another list, one at a time or many at once. <kbd>Ctrl</kbd>+<kbd>Z</kbd>
+  undoes the last changes, deletes included.
 - **Settings page:** your lists with their items, new lists, deleting lists, CSV export per list
   or for all lists, and JSON backup and restore. Backups from version 1.x can be restored.
 - **Private:** data is kept in `chrome.storage.local` and the extension makes no network
-  requests. It has no access to any site: it sees a page only at the moment you save from it
+  requests; even the sites' icons come from the browser's own cache. It has no access to any site: it sees a page only at the moment you save from it
   (`activeTab`), so installing it shows no warning about your data on websites.
 
 ## Install from source
@@ -67,12 +71,13 @@ cannot use them. The tests run against a test variant of the build, described in
 
 ```
 src/
-  core/         pure logic: data model, migrations, changes, text clean-up, CSV/JSON export
+  core/         pure logic: data model, migrations, changes, search, text clean-up, exports
   store/        the only code that reads and writes storage
   background/   request handling and the context menu (pure, unit-tested)
   messaging/    typed requests between pages and the background worker
-  entrypoints/  WXT entry points: background worker, overlay script, popup, options
+  entrypoints/  WXT entry points: background worker, overlay script, side panel, options
   overlay/      the dialog and toast injected into the page you save from
+  panel/        the side panel (Preact)
   ui/           DOM helpers and the stylesheet
 tests/          unit tests, mirroring src/
 e2e/            Playwright tests against the built extension
