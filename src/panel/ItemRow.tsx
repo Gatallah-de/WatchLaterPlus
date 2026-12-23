@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Details } from "../core/item";
+import type { ItemChanges } from "../core/item";
 import {
   MAX_RATING,
   STATUSES,
@@ -121,8 +121,8 @@ function ItemEditor({
 }) {
   const status = statusOf(item);
   const [error, setError] = useState<string | undefined>();
-  const save = async (details: Details) => {
-    setError(await actions.update([item.id], details));
+  const save = async (changes: ItemChanges) => {
+    setError(await actions.update([item.id], changes));
   };
 
   return (
@@ -173,7 +173,7 @@ function ItemEditor({
         </div>
       </div>
 
-      <TagsField id={`${id}-tags`} tags={item.tags ?? []} onChange={(details) => save(details)} />
+      <TagsField id={`${id}-tags`} tags={item.tags ?? []} onChange={(changes) => save(changes)} />
 
       <TextField
         label="Notes"
@@ -283,7 +283,7 @@ function TagsField({
 }: {
   id: string;
   tags: readonly string[];
-  onChange: (details: Details) => Promise<void>;
+  onChange: (changes: ItemChanges) => Promise<void>;
 }) {
   const [text, setText] = useState("");
   const add = () => {

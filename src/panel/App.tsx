@@ -1,6 +1,6 @@
 import { browser } from "wxt/browser";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { Details } from "../core/item";
+import type { ItemChanges } from "../core/item";
 import { EMPTY_QUERY, allTags, queryItems, statusCounts, type Query } from "../core/query";
 import { STATUS_LABELS, type Item, type State } from "../core/schema";
 import { send } from "../messaging/client";
@@ -20,7 +20,7 @@ const MAX_UNDO = 20;
 
 /** What the panel can do to items. Each change can be undone with Ctrl+Z or the notice. */
 export interface Actions {
-  update(ids: readonly string[], details: Details, label?: string): Promise<string | undefined>;
+  update(ids: readonly string[], changes: ItemChanges, label?: string): Promise<string | undefined>;
   move(ids: readonly string[], listId: string): Promise<void>;
   remove(ids: readonly string[]): Promise<void>;
 }
@@ -89,8 +89,8 @@ export function App() {
   }
 
   const actions: Actions = {
-    async update(ids, details, label) {
-      const response = await send({ type: "updateItems", ids: [...ids], details });
+    async update(ids, changes, label) {
+      const response = await send({ type: "updateItems", ids: [...ids], changes });
       if (!response.ok) return response.error;
       const { updated, before } = response;
       const [first] = before;

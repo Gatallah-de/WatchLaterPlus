@@ -62,7 +62,7 @@ describe("background request handling", () => {
     const updated = await handle({
       type: "updateItems",
       ids: [id],
-      details: { status: "done", rating: 4, tags: ["Sci-Fi"] },
+      changes: { status: "done", rating: 4, tags: ["Sci-Fi"] },
     });
     expect(updated).toMatchObject({ ok: true, updated: 1, before: [{ id, title: "Dune" }] });
     const moved = await handle({ type: "moveItems", ids: [id], listId: "books" });

@@ -7,6 +7,8 @@ import {
   deleteList,
   moveItems,
   restoreItems,
+  setInfo,
+  setListKind,
   updateItems,
 } from "../core/ops";
 import { fail, type Change, type Env, type Item, type List, type Result } from "../core/schema";
@@ -48,13 +50,17 @@ export function createHandler(store: Store, env: Env) {
         return { ok: true, ...result };
       }
       case "updateItems":
-        return store.update((s) => updateItems(s, request.ids, request.details));
+        return store.update((s) => updateItems(s, request.ids, request.changes));
       case "moveItems":
         return store.update((s) => moveItems(s, request.ids, request.listId));
       case "restoreItems": {
         const result = await store.update((s) => restoreItems(s, request.items));
         return { ok: true, ...result };
       }
+      case "setListKind":
+        return store.update((s) => setListKind(s, request.id, request.kind));
+      case "setInfo":
+        return store.update((s) => setInfo(s, request.itemId, request.info));
       case "deleteList":
         return store.update((s) => deleteList(s, request));
       case "importState": {

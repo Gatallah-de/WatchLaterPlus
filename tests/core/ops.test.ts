@@ -6,6 +6,8 @@ import {
   deleteList,
   moveItems,
   restoreItems,
+  setInfo,
+  setListKind,
   updateItems,
 } from "../../src/core/ops";
 import { defaultState, type State } from "../../src/core/schema";
@@ -25,6 +27,13 @@ describe("createList", () => {
     const { state, result } = createList(base(), "  Podcasts ", env);
     expect(result).toMatchObject({ ok: true, list: { name: "Podcasts" } });
     expect(state.lists.map((l) => l.name)).toEqual(["Movies", "Books", "Anime", "Podcasts"]);
+  });
+
+  it("guesses what the list holds from its name", () => {
+    expect(createList(base(), "Films to see", env).result).toMatchObject({
+      list: { kind: "movie" },
+    });
+    expect(createList(base(), "Podcasts", env).result).not.toHaveProperty("list.kind");
   });
 
   it("accepts names in any script", () => {
@@ -245,6 +254,42 @@ describe("restoreItems", () => {
     const { state: next, result } = restoreItems(state, deleted.result.items);
     expect(result).toEqual({ restored: 0, skipped: 2 });
     expect(next).toBe(state);
+  });
+});
+
+describe("setListKind", () => {
+  it("sets and clears what a list holds", () => {
+    const cleared = setListKind(base(), "movies", null);
+    expect(cleared.state.lists[0]).toEqual({
+      id: "movies",
+      name: "Movies",
+      createdAt: expect.any(Number) as number,
+    });
+    const set = setListKind(cleared.state, "movies", "anime");
+    expect(set.state.lists[0]?.kind).toBe("anime");
+    expect(setListKind(set.state, "movies", "anime").state).toBe(set.state);
+    expect(setListKind(base(), "nope", "book").result.ok).toBe(false);
+  });
+});
+
+describe("setInfo", () => {
+  const info = {
+    provider: "anilist",
+    id: "154587",
+    url: "https://anilist.co/anime/154587",
+    title: "Frieren: Beyond Journey’s End",
+    year: 2023,
+  } as const;
+
+  it("sets and removes details, returning the item as it was for undo", () => {
+    const before = withItems(["anime", "Frieren"]);
+    const [id = ""] = idsOf(before, "Frieren");
+    const set = setInfo(before, id, info);
+    expect(set.result).toMatchObject({ ok: true, item: { info }, before: [before.items[0]] });
+    const removed = setInfo(set.state, id, null);
+    expect(removed.state.items[0]).toEqual(before.items[0]);
+    expect(setInfo(before, id, null).state).toBe(before);
+    expect(setInfo(before, "nope", info).result.ok).toBe(false);
   });
 });
 

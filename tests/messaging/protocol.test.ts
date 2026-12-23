@@ -8,11 +8,24 @@ describe("parseRequest", () => {
     { type: "createList", name: "A", addTitle: "T" },
     { type: "addItem", listId: "l", title: "T" },
     { type: "deleteItems", ids: ["a", "b"] },
-    { type: "updateItems", ids: ["a"], details: { status: "done", rating: null } },
-    { type: "updateItems", ids: ["a", "b"], details: { addTags: ["x"], removeTags: ["y"] } },
-    { type: "updateItems", ids: ["a"], details: { title: "T", notes: "N", tags: [] } },
+    { type: "updateItems", ids: ["a"], changes: { status: "done", rating: null } },
+    { type: "updateItems", ids: ["a", "b"], changes: { addTags: ["x"], removeTags: ["y"] } },
+    { type: "updateItems", ids: ["a"], changes: { title: "T", notes: "N", tags: [] } },
     { type: "moveItems", ids: ["a"], listId: "l" },
     { type: "restoreItems", items: [{ id: "a", listId: "l", title: "T", createdAt: 1 }] },
+    { type: "setListKind", id: "l", kind: "book" },
+    { type: "setListKind", id: "l", kind: null },
+    { type: "setInfo", itemId: "a", info: null },
+    {
+      type: "setInfo",
+      itemId: "a",
+      info: {
+        provider: "tmdb",
+        id: "movie/438631",
+        url: "https://www.themoviedb.org/movie/438631",
+        title: "Dune",
+      },
+    },
     { type: "deleteList", id: "l" },
     { type: "deleteList", id: "l", moveTo: "m" },
     { type: "importState", data: { lists: [] } },
@@ -41,8 +54,8 @@ describe("parseRequest", () => {
   it("drops unknown extra fields", () => {
     expect(parseRequest({ type: "getState", evil: true })).toEqual({ type: "getState" });
     expect(
-      parseRequest({ type: "updateItems", ids: ["a"], details: { status: "done", listId: "x" } }),
-    ).toEqual({ type: "updateItems", ids: ["a"], details: { status: "done" } });
+      parseRequest({ type: "updateItems", ids: ["a"], changes: { status: "done", listId: "x" } }),
+    ).toEqual({ type: "updateItems", ids: ["a"], changes: { status: "done" } });
   });
 
   it("cleans restored items like stored ones", () => {
@@ -71,15 +84,23 @@ describe("parseRequest", () => {
     { type: "deleteItems", ids: "a" },
     { type: "deleteItems", ids: ["a", 1] },
     { type: "updateItems", ids: ["a"] },
-    { type: "updateItems", ids: ["a"], details: { status: "watching" } },
-    { type: "updateItems", ids: ["a"], details: { rating: 6 } },
-    { type: "updateItems", ids: ["a"], details: { rating: 2.5 } },
-    { type: "updateItems", ids: ["a"], details: { tags: "x" } },
-    { type: "updateItems", ids: ["a"], details: { notes: 1 } },
+    { type: "updateItems", ids: ["a"], changes: { status: "watching" } },
+    { type: "updateItems", ids: ["a"], changes: { rating: 6 } },
+    { type: "updateItems", ids: ["a"], changes: { rating: 2.5 } },
+    { type: "updateItems", ids: ["a"], changes: { tags: "x" } },
+    { type: "updateItems", ids: ["a"], changes: { notes: 1 } },
     { type: "moveItems", ids: ["a"] },
     { type: "restoreItems", items: [{ id: "a", listId: "l", title: "T" }] },
     { type: "restoreItems", items: [{ id: "", listId: "l", title: "T", createdAt: 1 }] },
     { type: "restoreItems", items: "all" },
+    { type: "setListKind", id: "l", kind: "podcast" },
+    { type: "setListKind", id: "l" },
+    { type: "setInfo", itemId: "a" },
+    {
+      type: "setInfo",
+      itemId: "a",
+      info: { provider: "tmdb", id: "1", url: "javascript:alert(1)", title: "x" },
+    },
     { type: "deleteList", id: "l", moveTo: null },
     { type: "importState" },
     { type: "dropDatabase" },
