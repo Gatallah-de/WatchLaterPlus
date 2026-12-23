@@ -1,4 +1,4 @@
-/** Small DOM helpers for the popup and options pages. */
+/** Small DOM helpers for the options page and the overlay. */
 
 import { sourceHost, type Source } from "../core/source";
 

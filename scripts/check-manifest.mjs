@@ -9,7 +9,7 @@ const background = fs.readFileSync(path.join(dir, "background.js"), "utf8");
 const overlay = fs.readFileSync(path.join(dir, "overlay.js"), "utf8");
 
 const problems = [];
-const expected = ["activeTab", "contextMenus", "scripting", "storage"];
+const expected = ["activeTab", "contextMenus", "favicon", "scripting", "sidePanel", "storage"];
 const actual = [...(manifest.permissions ?? [])].sort();
 if (JSON.stringify(actual) !== JSON.stringify(expected)) {
   problems.push(`permissions are ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`);

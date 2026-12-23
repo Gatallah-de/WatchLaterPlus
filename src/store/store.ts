@@ -7,7 +7,7 @@
  * extension lost all but one of 20 simultaneous saves this way).
  *
  * The queue only orders work inside one JavaScript context, so exactly one context may own a
- * store: the background service worker. Popup and options pages change data by sending it
+ * store: the background service worker. The side panel and options page change data by sending it
  * messages. Nothing is cached in memory, because the browser stops idle service workers.
  */
 
