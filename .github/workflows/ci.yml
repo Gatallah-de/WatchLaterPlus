@@ -39,7 +39,10 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # The production build; the script after it checks the manifest grants no site access.
       - run: npm run build
+      # A second build for the tests (see e2e/fixtures.ts for how it differs).
+      - run: npx wxt build --mode e2e
       # Branded Chrome ignores --load-extension; Playwright's Chromium runs extensions headless.
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test

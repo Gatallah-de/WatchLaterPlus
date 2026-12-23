@@ -15,6 +15,24 @@ describe("parseRequest", () => {
     expect(parseRequest(request)).toEqual(request);
   });
 
+  it("keeps a valid source and drops an unusable one without refusing the request", () => {
+    const source = { url: "https://example.com/", title: "Example" };
+    expect(parseRequest({ type: "addItem", listId: "l", title: "T", source })).toEqual({
+      type: "addItem",
+      listId: "l",
+      title: "T",
+      source,
+    });
+    expect(
+      parseRequest({
+        type: "createList",
+        name: "A",
+        addTitle: "T",
+        source: { url: "chrome://newtab" },
+      }),
+    ).toEqual({ type: "createList", name: "A", addTitle: "T" });
+  });
+
   it("drops unknown extra fields", () => {
     expect(parseRequest({ type: "getState", evil: true })).toEqual({ type: "getState" });
   });

@@ -1,0 +1,193 @@
+/* Self-contained: nothing from the page reaches the shadow root, and nothing leaves it. */
+
+:host {
+  --bg: #ffffff;
+  --text: #0f172a;
+  --muted: #525f79;
+  --border: #e5e7eb;
+  --accent: #3366ff;
+  --accent-ghost: rgba(51, 102, 255, 0.2);
+  --on-accent: #ffffff;
+  --danger: #dc2626;
+  --shadow: 0 12px 40px rgba(0, 0, 0, 0.22);
+}
+
+@media (prefers-color-scheme: dark) {
+  :host {
+    --bg: #0f172a;
+    --text: #e5e7eb;
+    --muted: #a7b2bf;
+    --border: #23324a;
+    --accent: #5aa3ff;
+    --accent-ghost: rgba(90, 163, 255, 0.3);
+    --on-accent: #0b1220;
+    --danger: #f87171;
+    --shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+  }
+}
+
+* {
+  box-sizing: border-box;
+  font:
+    14px/1.45 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    Arial,
+    sans-serif;
+  color: var(--text);
+  letter-spacing: normal;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* ------------------------------- dialog -------------------------------- */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.dialog {
+  width: min(420px, 100%);
+  margin: 0;
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+
+h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+}
+
+label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+input,
+select {
+  width: 100%;
+  padding: 8px 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+input:focus-visible,
+select:focus-visible,
+button:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ghost);
+}
+
+.from {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.error {
+  margin: 0;
+  min-height: 1em;
+  font-size: 12px;
+  color: var(--danger);
+}
+.error:empty {
+  display: none;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+button {
+  padding: 6px 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+button:hover {
+  border-color: var(--accent);
+}
+button.primary {
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--on-accent);
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+/* -------------------------------- toast -------------------------------- */
+
+.toast {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  max-width: min(420px, calc(100vw - 32px));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px 10px 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  animation: toast-in 0.15s ease-out;
+}
+.toast--error {
+  border-left-color: var(--danger);
+}
+.toast__text {
+  overflow-wrap: anywhere;
+}
+.toast__undo {
+  padding: 2px 8px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.toast__close {
+  padding: 0 6px;
+  border: none;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--muted);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
+}

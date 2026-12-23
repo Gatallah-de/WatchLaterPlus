@@ -7,6 +7,7 @@ import { safeFileName } from "./text";
 const titleColumns: CsvColumn<Item>[] = [
   { header: "title", value: (i) => i.title },
   { header: "added", value: (i) => new Date(i.createdAt).toISOString() },
+  { header: "source", value: (i) => i.source?.url ?? "" },
 ];
 
 /** One list's items, newest first. */

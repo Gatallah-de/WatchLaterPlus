@@ -1,3 +1,5 @@
+import { browser } from "wxt/browser";
+import { SAVE_COMMAND } from "../../background/capture";
 import {
   allListsCsv,
   backupFileName,
@@ -6,9 +8,10 @@ import {
   listCsvFileName,
 } from "../../core/export";
 import type { List, State } from "../../core/schema";
+import { parseSource } from "../../core/source";
 import { normalizeTitle } from "../../core/text";
 import { onDataChanged, send } from "../../messaging/client";
-import { byId, downloadFile, h, showStatus } from "../../ui/dom";
+import { byId, downloadFile, h, showStatus, sourceLink } from "../../ui/dom";
 import "../../ui/styles.css";
 
 const listsBox = byId("lists");
@@ -79,7 +82,12 @@ function renderList(current: State, list: List): HTMLElement {
             h(
               "li",
               {},
-              h("span", {}, item.title),
+              h(
+                "span",
+                { class: "item-text" },
+                item.title,
+                item.source && h("span", { class: "sub" }, " · ", sourceLink(item.source)),
+              ),
               h(
                 "button",
                 {
@@ -115,7 +123,9 @@ async function deleteItem(id: string) {
 /* ------------------------------ new list ----------------------------- */
 
 /** Set when "New list…" in the context menu could not ask inside the page. */
-let pendingTitle = normalizeTitle(new URLSearchParams(location.search).get("newListFor") ?? "");
+const params = new URLSearchParams(location.search);
+let pendingTitle = normalizeTitle(params.get("newListFor") ?? "");
+const pendingSource = parseSource({ url: params.get("fromUrl"), title: params.get("fromTitle") });
 
 function showPending() {
   pendingNote.hidden = !pendingTitle;
@@ -131,7 +141,7 @@ form.addEventListener("submit", (event) => {
     const response = await send({
       type: "createList",
       name: nameInput.value,
-      ...(pendingTitle && { addTitle: pendingTitle }),
+      ...(pendingTitle && { addTitle: pendingTitle, source: pendingSource }),
     });
     if (!response.ok) {
       showStatus(listStatus, response.error, "error");
@@ -184,6 +194,18 @@ importButton.addEventListener("click", () => {
       `Restored ${response.lists} list${response.lists === 1 ? "" : "s"} and ${response.items} item${response.items === 1 ? "" : "s"}.`,
     );
   })();
+});
+
+/* ------------------------------ shortcut ----------------------------- */
+
+void browser.commands.getAll().then((commands) => {
+  const shortcut = commands.find((c) => c.name === SAVE_COMMAND)?.shortcut;
+  byId("shortcut").textContent = shortcut || "no shortcut set";
+});
+
+byId("openShortcuts").addEventListener("click", () => {
+  // Edge opens chrome:// addresses as their edge:// counterparts.
+  void browser.tabs.create({ url: "chrome://extensions/shortcuts" });
 });
 
 /* -------------------------------- load ------------------------------- */

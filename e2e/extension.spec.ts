@@ -116,21 +116,20 @@ test("names a new list for a selection when the page could not ask", async ({ op
   expect(await itemTitles(options)).toEqual(["Serial"]);
 });
 
-test("the content script asks for a list name inside web pages", async ({
-  context,
-  serviceWorker,
-}) => {
-  await context.route("http://example.test/**", (route) =>
-    route.fulfill({ contentType: "text/html", body: "<p>Dune</p>" }),
-  );
-  const page = await context.newPage();
-  await page.goto("http://example.test/");
-  page.once("dialog", (dialog) => void dialog.accept("Podcasts"));
-
-  const answer = await serviceWorker.evaluate(async () => {
-    // Without the "tabs" permission tabs cannot be found by URL; the new page is the active one.
-    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-    return chrome.tabs.sendMessage<object, unknown>(tab?.id ?? -1, { type: "askListName" });
+test("links each item to the page it was saved from", async ({ openPage }) => {
+  const options = await openPage("options.html");
+  const url = "https://www.imdb.com/title/tt1160419/";
+  await send(options, {
+    type: "addItem",
+    listId: "movies",
+    title: "Dune",
+    source: { url, title: "Dune: Part One (2021) - IMDb" },
   });
-  expect(answer).toEqual({ name: "Podcasts" });
+  const optionsLink = options.locator("#lists a.source");
+  await expect(optionsLink).toHaveText("imdb.com");
+  await expect(optionsLink).toHaveAttribute("href", url);
+
+  const popup = await openPage("popup.html");
+  await expect(popup.locator(".row .sub")).toHaveText("Movies · imdb.com");
+  await expect(popup.locator("a.source")).toHaveAttribute("rel", "noopener noreferrer");
 });

@@ -10,6 +10,7 @@ import {
   type Result,
   type State,
 } from "./schema";
+import { parseSource } from "./source";
 import { normalizeListName, normalizeTitle, titleKey } from "./text";
 
 /**
@@ -24,7 +25,8 @@ export function migrate(raw: unknown, env: Env): Result<{ state: State }> {
   if (typeof raw.version === "number" && raw.version > STATE_VERSION) {
     return fail("This data comes from a newer version of WatchLater+. Update the extension first.");
   }
-  // Versions 3 and 4 share the list and item shape, so one repair pass covers both.
+  // Versions 3 to 5 share the list and item shape (5 only adds the optional source), so one
+  // repair pass covers all of them.
   return { ok: true, state: repair(raw, env) };
 }
 
@@ -35,6 +37,7 @@ export function migrate(raw: unknown, env: Env): Result<{ state: State }> {
  * - Items whose list does not exist move to the first list.
  * - A title that a list already holds (compared like new items are) is dropped.
  * - Missing or invalid timestamps become the current time.
+ * - A source without an http(s) URL is dropped (the item is kept).
  */
 function repair(raw: Record<string, unknown>, env: Env): State {
   const lists: List[] = [];
@@ -68,7 +71,11 @@ function repair(raw: Record<string, unknown>, env: Env): State {
     const storedId = asString(entry.id);
     const id = storedId && !itemIds.has(storedId) ? storedId : env.newId();
     itemIds.add(id);
-    items.push({ id, listId, title, createdAt: timestamp(entry.createdAt, env) });
+    const source = parseSource(entry.source);
+    const createdAt = timestamp(entry.createdAt, env);
+    items.push(
+      source ? { id, listId, title, createdAt, source } : { id, listId, title, createdAt },
+    );
   }
 
   return { version: STATE_VERSION, lists, items };

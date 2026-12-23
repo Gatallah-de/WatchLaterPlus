@@ -2,21 +2,23 @@
 
 import { addItem, createList, deleteItems, deleteList } from "../core/ops";
 import { fail, type Change, type Env, type Item, type List, type Result } from "../core/schema";
+import type { Source } from "../core/source";
 import { parseRequest, type Request, type Response } from "../messaging/protocol";
 import type { Store } from "../store/store";
 
-/** Creates a list and, if given, saves a title to it, as one change. */
+/** Creates a list and, if given, saves a title (with the page it came from) to it, as one change. */
 export function createListWithTitle(
   store: Store,
   env: Env,
   name: string,
   title?: string,
+  source?: Source,
 ): Promise<Result<{ list: List; item?: Item }>> {
   return store.update((state): Change<Result<{ list: List; item?: Item }>> => {
     const created = createList(state, name, env);
     if (!created.result.ok || title === undefined) return created;
     const { list } = created.result;
-    const added = addItem(created.state, { listId: list.id, title }, env);
+    const added = addItem(created.state, { listId: list.id, title, source }, env);
     return {
       state: added.state,
       result: added.result.ok ? { ok: true, list, item: added.result.item } : { ok: true, list },
@@ -30,7 +32,7 @@ export function createHandler(store: Store, env: Env) {
       case "getState":
         return { ok: true, state: await store.read() };
       case "createList":
-        return createListWithTitle(store, env, request.name, request.addTitle);
+        return createListWithTitle(store, env, request.name, request.addTitle, request.source);
       case "addItem":
         return store.update((s) => addItem(s, request, env));
       case "deleteItems": {

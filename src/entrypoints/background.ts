@@ -1,10 +1,10 @@
-import { browser, type Browser } from "wxt/browser";
+import { browser } from "wxt/browser";
 import { defineBackground } from "wxt/utils/define-background";
-import { createHandler, createListWithTitle } from "../background/handlers";
-import { NEW_LIST_MENU_ID, listIdFromMenu, menuEntries, menuSignature } from "../background/menus";
-import { addItem } from "../core/ops";
+import { createCapture } from "../background/capture";
+import { createHandler } from "../background/handlers";
+import { menuEntries, menuSignature } from "../background/menus";
 import { browserEnv, type List, type State } from "../core/schema";
-import type { TabRequest, TabResponses } from "../messaging/protocol";
+import { OVERLAY_GLOBAL, type OverlayCall } from "../messaging/protocol";
 import { STATE_KEY, createStore } from "../store/store";
 
 export default defineBackground(() => {
@@ -62,55 +62,53 @@ export default defineBackground(() => {
     if (areaName === "local" && next) void updateMenu(next.lists);
   });
 
-  browser.contextMenus.onClicked.addListener((info, tab) => {
-    void onMenuClick(info, tab).catch((error: unknown) => {
-      console.error("Could not save the selection", error);
-      flashBadge(tab?.id, false);
-    });
-  });
+  /* ------------------------ saving: menu, shortcut ----------------------- */
 
-  async function onMenuClick(info: Browser.contextMenus.OnClickData, tab?: Browser.tabs.Tab) {
-    const title = info.selectionText ?? "";
-    if (info.menuItemId === NEW_LIST_MENU_ID) {
-      await newListFromSelection(title, tab?.id);
-      return;
-    }
-    const listId = listIdFromMenu(info.menuItemId);
-    if (listId === null) return;
-    const result = await store.update((s) => addItem(s, { listId, title }, browserEnv));
-    flashBadge(tab?.id, result.ok);
-  }
-
-  async function newListFromSelection(title: string, tabId: number | undefined) {
-    const answer = tabId === undefined ? undefined : await askTab(tabId, { type: "askListName" });
-    if (answer === undefined || tabId === undefined) {
-      // No content script here (browser pages, PDFs, tabs opened before installing):
-      // the options page asks for the name instead.
+  const capture = createCapture({
+    store,
+    env: browserEnv,
+    showInTab,
+    flashBadge,
+    openOptions: async (params) => {
       const url = new URL(browser.runtime.getURL("/options.html"));
-      url.searchParams.set("newListFor", title);
+      for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value);
       await browser.tabs.create({ url: url.href });
-      return;
-    }
-    if (answer.name === null) return; // cancelled
-    const result = await createListWithTitle(store, browserEnv, answer.name, title);
-    flashBadge(tabId, result.ok);
-    if (!result.ok) await askTab(tabId, { type: "showError", message: result.error });
+    },
+  });
+  browser.contextMenus.onClicked.addListener((info, tab) => void capture.onMenuClick(info, tab));
+  browser.commands.onCommand.addListener((command, tab) => void capture.onCommand(command, tab));
+
+  if (import.meta.env.MODE === "e2e") {
+    // The e2e build lets Playwright run what a menu click or the shortcut would; neither can
+    // be scripted from outside the browser. Production builds do not contain this.
+    Object.assign(globalThis, { __watchLaterPlusTest: capture });
   }
 
-  /** Sends a message to the tab's content script; undefined if there is none. */
-  async function askTab<R extends TabRequest>(
-    tabId: number,
-    request: R,
-  ): Promise<TabResponses[R["type"]] | undefined> {
+  /**
+   * Injects the overlay into the tab and shows `call`. The menu click or shortcut granted
+   * `activeTab` for this tab, so no host permissions are needed. Fails on pages extensions
+   * may not script, such as the browser's own pages and the Web Store.
+   */
+  async function showInTab(tabId: number, call: OverlayCall): Promise<boolean> {
     try {
-      return await browser.tabs.sendMessage<R, TabResponses[R["type"]] | undefined>(tabId, request);
+      // Running the file again is harmless: the overlay sets itself up only once per page.
+      await browser.scripting.executeScript({ target: { tabId }, files: ["/overlay.js"] });
+      await browser.scripting.executeScript({
+        target: { tabId },
+        func: (name: string, overlayCall: OverlayCall) => {
+          const show = (globalThis as Record<string, unknown>)[name];
+          if (typeof show !== "function") throw new Error("The overlay did not load");
+          (show as (c: OverlayCall) => void)(overlayCall);
+        },
+        args: [OVERLAY_GLOBAL, call],
+      });
+      return true;
     } catch {
-      return undefined;
+      return false;
     }
   }
 
-  function flashBadge(tabId: number | undefined, ok: boolean) {
-    if (tabId === undefined) return;
+  function flashBadge(tabId: number, ok: boolean) {
     void browser.action.setBadgeBackgroundColor({ tabId, color: ok ? "#16a34a" : "#dc2626" });
     void browser.action.setBadgeText({ tabId, text: ok ? "✓" : "!" });
     setTimeout(() => void browser.action.setBadgeText({ tabId, text: "" }), 1500);

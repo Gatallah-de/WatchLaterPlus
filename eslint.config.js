@@ -21,7 +21,7 @@ export default defineConfig(
     languageOptions: { globals: globals.browser },
   },
   {
-    files: ["**/*.js", "e2e/**/*.ts", "*.config.ts"],
+    files: ["**/*.js", "**/*.mjs", "e2e/**/*.ts", "*.config.ts"],
     languageOptions: { globals: globals.node },
   },
 );

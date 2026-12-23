@@ -1,5 +1,7 @@
 /** Small DOM helpers for the popup and options pages. */
 
+import { sourceHost, type Source } from "../core/source";
+
 type Child = Node | string | null | undefined | false;
 type Attr = string | boolean | undefined | ((event: Event) => void);
 
@@ -36,6 +38,21 @@ export function byId<T extends HTMLElement>(
   const element = document.getElementById(id);
   if (!(element instanceof kind)) throw new Error(`#${id} is missing or not a ${kind.name}`);
   return element;
+}
+
+/** A link to the page an item came from, shown as its host name. */
+export function sourceLink(source: Source): HTMLAnchorElement {
+  return h(
+    "a",
+    {
+      class: "source",
+      href: source.url,
+      target: "_blank",
+      rel: "noopener noreferrer",
+      title: source.title ? `${source.title}\n${source.url}` : source.url,
+    },
+    sourceHost(source),
+  );
 }
 
 export function downloadFile(fileName: string, text: string, type: string): void {

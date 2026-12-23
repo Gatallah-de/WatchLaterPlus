@@ -4,12 +4,13 @@
  */
 
 import type { Item, List, Result, State } from "../core/schema";
+import { parseSource, type Source } from "../core/source";
 
 export type Request =
   | { type: "getState" }
   /** With `addTitle`, the title is saved to the new list in the same step. */
-  | { type: "createList"; name: string; addTitle?: string }
-  | { type: "addItem"; listId: string; title: string }
+  | { type: "createList"; name: string; addTitle?: string; source?: Source }
+  | { type: "addItem"; listId: string; title: string; source?: Source }
   | { type: "deleteItems"; ids: string[] }
   /** Without `moveTo`, the list's items are deleted with it. */
   | { type: "deleteList"; id: string; moveTo?: string }
@@ -27,14 +28,21 @@ export interface Responses {
 
 export type Response<R extends Request = Request> = Responses[R["type"]];
 
-/** Messages the background worker sends to the content script in a tab. */
-export type TabRequest = { type: "askListName" } | { type: "showError"; message: string };
+/**
+ * What the background worker asks the in-page overlay (entrypoints/overlay) to show. The
+ * overlay is injected only into the tab the person just acted on, and sends any change it
+ * makes as a {@link Request} like every other page.
+ */
+export type OverlayCall =
+  /** A short confirmation; with `undoItemId`, an Undo button deletes that item again. */
+  | { kind: "toast"; message: string; undoItemId?: string; error?: boolean }
+  /** Keyboard shortcut: choose a list for the selected text (read in the page). */
+  | { kind: "saveDialog" }
+  /** "New list…" in the context menu: name a list for `title`. */
+  | { kind: "newListDialog"; title: string };
 
-export interface TabResponses {
-  /** `name` is null when the person cancelled. */
-  askListName: { name: string | null };
-  showError: Record<string, never>;
-}
+/** The name under which the overlay script registers itself in the page's isolated world. */
+export const OVERLAY_GLOBAL = "__watchLaterPlusOverlay";
 
 /** Checks that a message received from another context is a well-formed {@link Request}. */
 export function parseRequest(message: unknown): Request | null {
@@ -42,6 +50,9 @@ export function parseRequest(message: unknown): Request | null {
   const m = message as Record<string, unknown>;
   const isString = (x: unknown): x is string => typeof x === "string";
   const optionalString = (x: unknown) => x === undefined || isString(x);
+  // A source the item cannot keep (a chrome:// page, say) is dropped; the item is still saved.
+  const source = parseSource(m.source);
+  const withSource = source ? { source } : {};
   switch (m.type) {
     case "getState":
       return { type: "getState" };
@@ -51,11 +62,12 @@ export function parseRequest(message: unknown): Request | null {
             type: "createList",
             name: m.name,
             ...(isString(m.addTitle) && { addTitle: m.addTitle }),
+            ...withSource,
           }
         : null;
     case "addItem":
       return isString(m.listId) && isString(m.title)
-        ? { type: "addItem", listId: m.listId, title: m.title }
+        ? { type: "addItem", listId: m.listId, title: m.title, ...withSource }
         : null;
     case "deleteItems":
       return Array.isArray(m.ids) && m.ids.every(isString)

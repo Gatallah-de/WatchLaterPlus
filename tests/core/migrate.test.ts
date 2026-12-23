@@ -100,6 +100,29 @@ describe("migrate", () => {
     expect(state.items.map((i) => i.id)).toEqual(["1", "id-1", "id-2"]);
   });
 
+  it("keeps a valid source and drops an unusable one, keeping the item", () => {
+    const state = migrated({
+      version: 4,
+      lists: [{ id: "m", name: "M" }],
+      items: [
+        {
+          id: "1",
+          listId: "m",
+          title: "A",
+          source: { url: "https://example.com/a", title: "Page" },
+        },
+        { id: "2", listId: "m", title: "B", source: { url: "javascript:alert(1)" } },
+        { id: "3", listId: "m", title: "C", source: "https://example.com" },
+      ],
+    });
+    expect(state.items.map((i) => i.source)).toEqual([
+      { url: "https://example.com/a", title: "Page" },
+      undefined,
+      undefined,
+    ]);
+    expect(state.items[1]).not.toHaveProperty("source");
+  });
+
   it("replaces invalid timestamps with the current time", () => {
     const state = migrated({
       lists: [{ id: "m", name: "M", createdAt: "yesterday" }],
