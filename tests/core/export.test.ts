@@ -18,25 +18,36 @@ const state: State = {
   ],
   items: [
     { id: "3", listId: "b", title: "Dune, Part One", createdAt: Date.UTC(2026, 0, 3) },
-    { id: "2", listId: "m", title: "=cmd", createdAt: Date.UTC(2026, 0, 2) },
+    {
+      id: "2",
+      listId: "m",
+      title: "=cmd",
+      createdAt: Date.UTC(2026, 0, 2),
+      source: { url: "https://example.com/x,y", title: "Example" },
+    },
     { id: "1", listId: "m", title: "Alien", createdAt: Date.UTC(2026, 0, 1) },
   ],
 };
 
+const BOM = String.fromCharCode(0xfeff);
+
 describe("exports", () => {
-  it("exports one list, newest first", () => {
-    expect(listCsv(state, "m")).toBe(
-      "\uFEFFtitle,added\r\n'=cmd,2026-01-02T00:00:00.000Z\r\nAlien,2026-01-01T00:00:00.000Z\r\n",
-    );
+  it("exports one list, newest first, with the source page", () => {
+    expect(listCsv(state, "m").split("\r\n")).toEqual([
+      `${BOM}title,added,source`,
+      `'=cmd,2026-01-02T00:00:00.000Z,"https://example.com/x,y"`,
+      "Alien,2026-01-01T00:00:00.000Z,",
+      "",
+    ]);
   });
 
   it("exports all lists grouped in list order", () => {
     const lines = allListsCsv(state).split("\r\n");
     expect(lines.slice(0, 4)).toEqual([
-      "\uFEFFlist,title,added",
-      "Movies,'=cmd,2026-01-02T00:00:00.000Z",
-      "Movies,Alien,2026-01-01T00:00:00.000Z",
-      'Books,"Dune, Part One",2026-01-03T00:00:00.000Z',
+      `${BOM}list,title,added,source`,
+      `Movies,'=cmd,2026-01-02T00:00:00.000Z,"https://example.com/x,y"`,
+      "Movies,Alien,2026-01-01T00:00:00.000Z,",
+      'Books,"Dune, Part One",2026-01-03T00:00:00.000Z,',
     ]);
   });
 

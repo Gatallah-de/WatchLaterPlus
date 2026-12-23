@@ -134,3 +134,21 @@ test("the content script asks for a list name inside web pages", async ({
   });
   expect(answer).toEqual({ name: "Podcasts" });
 });
+
+test("links each item to the page it was saved from", async ({ openPage }) => {
+  const options = await openPage("options.html");
+  const url = "https://www.imdb.com/title/tt1160419/";
+  await send(options, {
+    type: "addItem",
+    listId: "movies",
+    title: "Dune",
+    source: { url, title: "Dune: Part One (2021) - IMDb" },
+  });
+  const optionsLink = options.locator("#lists a.source");
+  await expect(optionsLink).toHaveText("imdb.com");
+  await expect(optionsLink).toHaveAttribute("href", url);
+
+  const popup = await openPage("popup.html");
+  await expect(popup.locator(".row .sub")).toHaveText("Movies · imdb.com");
+  await expect(popup.locator("a.source")).toHaveAttribute("rel", "noopener noreferrer");
+});

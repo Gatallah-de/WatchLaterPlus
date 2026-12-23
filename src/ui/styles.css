@@ -526,3 +526,16 @@ button.danger:hover {
 .status--error {
   color: var(--danger);
 }
+
+a.source {
+  color: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+a.source:hover {
+  color: var(--accent);
+}
+.item-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

@@ -52,6 +52,23 @@ describe("addItem", () => {
     expect(result).toMatchObject({ ok: true, added: false, item: { title: "Dune" } });
   });
 
+  it("saves the source page, and keeps the first one when the title is already there", () => {
+    const source = { url: "https://example.com/dune", title: "Dune" };
+    const first = addItem(base(), { listId: "movies", title: "Dune", source }, env);
+    expect(first.state.items[0]?.source).toEqual(source);
+    const again = addItem(
+      first.state,
+      { listId: "movies", title: "dune", source: { url: "https://other.example/" } },
+      env,
+    );
+    expect(again.state).toBe(first.state);
+    expect(again.result).toMatchObject({ added: false, item: { source } });
+  });
+
+  it("saves no source property when there is none", () => {
+    expect(withItems(["movies", "Dune"]).items[0]).not.toHaveProperty("source");
+  });
+
   it("allows the same title in different lists", () => {
     expect(withItems(["movies", "Dune"], ["books", "Dune"]).items).toHaveLength(2);
   });

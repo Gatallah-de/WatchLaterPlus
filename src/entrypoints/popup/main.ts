@@ -1,7 +1,7 @@
 import { browser } from "wxt/browser";
 import type { State } from "../../core/schema";
 import { onDataChanged, send } from "../../messaging/client";
-import { byId, h, showStatus } from "../../ui/dom";
+import { byId, h, showStatus, sourceLink } from "../../ui/dom";
 import "../../ui/styles.css";
 
 const itemsBox = byId("items");
@@ -47,7 +47,13 @@ function render(state: State) {
             "span",
             { class: "row__text" },
             h("span", { class: "title", title: item.title }, item.title),
-            h("span", { class: "sub" }, listNames.get(item.listId) ?? ""),
+            h(
+              "span",
+              { class: "sub" },
+              listNames.get(item.listId) ?? "",
+              item.source && " · ",
+              item.source && sourceLink(item.source),
+            ),
           ),
         ),
         h(

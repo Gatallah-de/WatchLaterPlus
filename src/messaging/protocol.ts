@@ -4,12 +4,13 @@
  */
 
 import type { Item, List, Result, State } from "../core/schema";
+import { parseSource, type Source } from "../core/source";
 
 export type Request =
   | { type: "getState" }
   /** With `addTitle`, the title is saved to the new list in the same step. */
-  | { type: "createList"; name: string; addTitle?: string }
-  | { type: "addItem"; listId: string; title: string }
+  | { type: "createList"; name: string; addTitle?: string; source?: Source }
+  | { type: "addItem"; listId: string; title: string; source?: Source }
   | { type: "deleteItems"; ids: string[] }
   /** Without `moveTo`, the list's items are deleted with it. */
   | { type: "deleteList"; id: string; moveTo?: string }
@@ -42,6 +43,9 @@ export function parseRequest(message: unknown): Request | null {
   const m = message as Record<string, unknown>;
   const isString = (x: unknown): x is string => typeof x === "string";
   const optionalString = (x: unknown) => x === undefined || isString(x);
+  // A source the item cannot keep (a chrome:// page, say) is dropped; the item is still saved.
+  const source = parseSource(m.source);
+  const withSource = source ? { source } : {};
   switch (m.type) {
     case "getState":
       return { type: "getState" };
@@ -51,11 +55,12 @@ export function parseRequest(message: unknown): Request | null {
             type: "createList",
             name: m.name,
             ...(isString(m.addTitle) && { addTitle: m.addTitle }),
+            ...withSource,
           }
         : null;
     case "addItem":
       return isString(m.listId) && isString(m.title)
-        ? { type: "addItem", listId: m.listId, title: m.title }
+        ? { type: "addItem", listId: m.listId, title: m.title, ...withSource }
         : null;
     case "deleteItems":
       return Array.isArray(m.ids) && m.ids.every(isString)

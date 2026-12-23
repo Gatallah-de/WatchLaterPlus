@@ -12,6 +12,7 @@ import {
   type Result,
   type State,
 } from "./schema";
+import type { Source } from "./source";
 import { normalizeListName, normalizeTitle, titleKey } from "./text";
 
 export function createList(state: State, name: string, env: Env): Change<Result<{ list: List }>> {
@@ -31,7 +32,7 @@ export function createList(state: State, name: string, env: Env): Change<Result<
  */
 export function addItem(
   state: State,
-  { listId, title }: { listId: string; title: string },
+  { listId, title, source }: { listId: string; title: string; source?: Source | undefined },
   env: Env,
 ): Change<Result<{ item: Item; added: boolean }>> {
   if (!state.lists.some((l) => l.id === listId)) {
@@ -43,7 +44,8 @@ export function addItem(
   const existing = state.items.find((i) => i.listId === listId && titleKey(i.title) === key);
   if (existing) return { state, result: { ok: true, item: existing, added: false } };
 
-  const item: Item = { id: env.newId(), listId, title: clean, createdAt: env.now() };
+  const fields = { id: env.newId(), listId, title: clean, createdAt: env.now() };
+  const item: Item = source ? { ...fields, source } : fields;
   return {
     state: { ...state, items: [item, ...state.items] },
     result: { ok: true, item, added: true },

@@ -1,5 +1,7 @@
 /** The stored data model. */
 
+import type { Source } from "./source";
+
 /**
  * Version history:
  * - 3: written by the JavaScript extension (1.x) under the storage key `rw_lists_v3` as
@@ -7,8 +9,9 @@
  * - 4: same lists and items, `settings` (always empty) dropped, stored under `state`. Every
  *   id is unique, every item belongs to an existing list, and no list holds the same title
  *   twice.
+ * - 5: items may have a `source`: the http(s) page they were saved from, with its title.
  */
-export const STATE_VERSION = 4;
+export const STATE_VERSION = 5;
 
 export interface List {
   readonly id: string;
@@ -23,6 +26,8 @@ export interface Item {
   readonly title: string;
   /** Milliseconds since the epoch. */
   readonly createdAt: number;
+  /** Missing for items saved before version 5, typed in by hand, or from non-web pages. */
+  readonly source?: Source;
 }
 
 export interface State {

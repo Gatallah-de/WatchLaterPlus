@@ -4,6 +4,7 @@ import { createHandler, createListWithTitle } from "../background/handlers";
 import { NEW_LIST_MENU_ID, listIdFromMenu, menuEntries, menuSignature } from "../background/menus";
 import { addItem } from "../core/ops";
 import { browserEnv, type List, type State } from "../core/schema";
+import { parseSource, type Source } from "../core/source";
 import type { TabRequest, TabResponses } from "../messaging/protocol";
 import { STATE_KEY, createStore } from "../store/store";
 
@@ -71,28 +72,36 @@ export default defineBackground(() => {
 
   async function onMenuClick(info: Browser.contextMenus.OnClickData, tab?: Browser.tabs.Tab) {
     const title = info.selectionText ?? "";
+    // The top-level page, even for a selection inside a frame: that is the page people know.
+    const source = parseSource({ url: info.pageUrl, title: tab?.title });
     if (info.menuItemId === NEW_LIST_MENU_ID) {
-      await newListFromSelection(title, tab?.id);
+      await newListFromSelection(title, source, tab?.id);
       return;
     }
     const listId = listIdFromMenu(info.menuItemId);
     if (listId === null) return;
-    const result = await store.update((s) => addItem(s, { listId, title }, browserEnv));
+    const result = await store.update((s) => addItem(s, { listId, title, source }, browserEnv));
     flashBadge(tab?.id, result.ok);
   }
 
-  async function newListFromSelection(title: string, tabId: number | undefined) {
+  async function newListFromSelection(
+    title: string,
+    source: Source | undefined,
+    tabId: number | undefined,
+  ) {
     const answer = tabId === undefined ? undefined : await askTab(tabId, { type: "askListName" });
     if (answer === undefined || tabId === undefined) {
       // No content script here (browser pages, PDFs, tabs opened before installing):
       // the options page asks for the name instead.
       const url = new URL(browser.runtime.getURL("/options.html"));
       url.searchParams.set("newListFor", title);
+      if (source) url.searchParams.set("fromUrl", source.url);
+      if (source?.title) url.searchParams.set("fromTitle", source.title);
       await browser.tabs.create({ url: url.href });
       return;
     }
     if (answer.name === null) return; // cancelled
-    const result = await createListWithTitle(store, browserEnv, answer.name, title);
+    const result = await createListWithTitle(store, browserEnv, answer.name, title, source);
     flashBadge(tabId, result.ok);
     if (!result.ok) await askTab(tabId, { type: "showError", message: result.error });
   }
