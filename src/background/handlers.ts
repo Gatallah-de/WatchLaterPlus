@@ -13,8 +13,17 @@ import {
 } from "../core/ops";
 import { fail, type Change, type Env, type Item, type List, type Result } from "../core/schema";
 import type { Source } from "../core/source";
+import { TMDB_KEY_PATTERN } from "../core/settings";
+import type { Lookup } from "../lookup/service";
 import { parseRequest, type Request, type Response } from "../messaging/protocol";
+import type { SettingsStore } from "../store/settings";
 import type { Store } from "../store/store";
+
+/** What the lookups need; without it (in most unit tests) lookup requests fail politely. */
+export interface Services {
+  lookup: Lookup;
+  settings: SettingsStore;
+}
 
 /** Creates a list and, if given, saves a title (with the page it came from) to it, as one change. */
 export function createListWithTitle(
@@ -36,15 +45,29 @@ export function createListWithTitle(
   });
 }
 
-export function createHandler(store: Store, env: Env) {
+export function createHandler(store: Store, env: Env, services?: Services) {
+  const unavailable = fail("Looking up is not available here.");
+
   async function run(request: Request): Promise<Response> {
     switch (request.type) {
       case "getState":
         return { ok: true, state: await store.read() };
-      case "createList":
-        return createListWithTitle(store, env, request.name, request.addTitle, request.source);
-      case "addItem":
-        return store.update((s) => addItem(s, request, env));
+      case "createList": {
+        const result = await createListWithTitle(
+          store,
+          env,
+          request.name,
+          request.addTitle,
+          request.source,
+        );
+        if (result.ok && result.item) void services?.lookup.onItemAdded(result.item);
+        return result;
+      }
+      case "addItem": {
+        const result = await store.update((s) => addItem(s, request, env));
+        if (result.ok && result.added) void services?.lookup.onItemAdded(result.item);
+        return result;
+      }
       case "deleteItems": {
         const result = await store.update((s) => deleteItems(s, request.ids));
         return { ok: true, ...result };
@@ -60,7 +83,27 @@ export function createHandler(store: Store, env: Env) {
       case "setListKind":
         return store.update((s) => setListKind(s, request.id, request.kind));
       case "setInfo":
-        return store.update((s) => setInfo(s, request.itemId, request.info));
+        // With lookups available, choosing details also keeps a copy of the cover.
+        return services
+          ? services.lookup.choose(request.itemId, request.info)
+          : store.update((s) => setInfo(s, request.itemId, request.info));
+      case "lookup":
+        return services ? services.lookup.search(request.itemId) : unavailable;
+      case "autoLookup":
+        return services ? services.lookup.auto(request.ids) : unavailable;
+      case "getSettings":
+        return services ? { ok: true, settings: await services.settings.read() } : unavailable;
+      case "updateSettings": {
+        if (!services) return unavailable;
+        const key = request.changes.tmdbKey?.trim();
+        if (key && !TMDB_KEY_PATTERN.test(key)) {
+          return fail(
+            "That does not look like a TMDB key. Copy the API key or the read access token.",
+          );
+        }
+        const changes = key === undefined ? request.changes : { ...request.changes, tmdbKey: key };
+        return { ok: true, settings: await services.settings.update(changes) };
+      }
       case "deleteList":
         return store.update((s) => deleteList(s, request));
       case "importState": {

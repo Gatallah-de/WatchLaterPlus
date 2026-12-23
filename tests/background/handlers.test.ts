@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createHandler } from "../../src/background/handlers";
+import type { Item } from "../../src/core/schema";
+import { createLookup } from "../../src/lookup/service";
+import { createSettingsStore } from "../../src/store/settings";
 import { STATE_VERSION } from "../../src/core/schema";
 import { STATE_KEY, createStore } from "../../src/store/store";
 import { memoryArea, testEnv } from "../helpers";
@@ -78,6 +81,57 @@ describe("background request handling", () => {
     expect(state.ok && "state" in state && state.state.items).toEqual([
       { id, listId: "movies", title: "Dune", createdAt: expect.any(Number) as number },
     ]);
+  });
+
+  it("saves and validates settings, and reports new items for automatic lookups", async () => {
+    const env = testEnv();
+    const area = memoryArea();
+    const store = createStore(area, env);
+    const added: string[] = [];
+    const lookup = {
+      ...createLookup({
+        store,
+        area,
+        fetch: () => Promise.reject(new Error("no network in this test")),
+        thumbnail: () => Promise.resolve(""),
+        now: () => 0,
+      }),
+      onItemAdded: (item: Item) => {
+        added.push(item.title);
+        return Promise.resolve();
+      },
+    };
+    const handle = createHandler(store, env, { lookup, settings: createSettingsStore(area) });
+
+    expect(await handle({ type: "getSettings" })).toEqual({
+      ok: true,
+      settings: { autoLookup: false, tmdbKey: "" },
+    });
+    expect(
+      await handle({
+        type: "updateSettings",
+        changes: { tmdbKey: " 0123456789abcdef0123456789abcdef " },
+      }),
+    ).toEqual({
+      ok: true,
+      settings: { autoLookup: false, tmdbKey: "0123456789abcdef0123456789abcdef" },
+    });
+    expect(await handle({ type: "updateSettings", changes: { tmdbKey: "my key" } })).toMatchObject({
+      ok: false,
+    });
+
+    await handle({ type: "addItem", listId: "movies", title: "Dune" });
+    await handle({ type: "addItem", listId: "movies", title: "dune" });
+    await handle({ type: "createList", name: "Podcasts", addTitle: "Serial" });
+    expect(added).toEqual(["Dune", "Serial"]);
+  });
+
+  it("refuses lookups where they are not set up", async () => {
+    const { handle } = setup();
+    expect(await handle({ type: "lookup", itemId: "x" })).toEqual({
+      ok: false,
+      error: "Looking up is not available here.",
+    });
   });
 
   it("imports a 1.x backup and reports what it holds", async () => {

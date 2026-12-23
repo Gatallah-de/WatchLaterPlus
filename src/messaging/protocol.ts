@@ -5,6 +5,7 @@
 
 import { parseInfo, type Info } from "../core/info";
 import { parseItem, type ItemChanges } from "../core/item";
+import type { Settings } from "../core/settings";
 import {
   isKind,
   isRating,
@@ -31,6 +32,12 @@ export type Request =
   | { type: "setListKind"; id: string; kind: Kind | null }
   /** Details the person chose for an item; `null` removes them. */
   | { type: "setInfo"; itemId: string; info: Info | null }
+  /** Asks the provider for the item's list for candidates. Sends the item's title. */
+  | { type: "lookup"; itemId: string }
+  /** Looks items up and applies exact title matches only. Sends their titles. */
+  | { type: "autoLookup"; ids: string[] }
+  | { type: "getSettings" }
+  | { type: "updateSettings"; changes: { autoLookup?: boolean; tmdbKey?: string } }
   /** Without `moveTo`, the list's items are deleted with it. */
   | { type: "deleteList"; id: string; moveTo?: string }
   /** Replaces all data with a JSON backup (any version). */
@@ -46,6 +53,10 @@ export interface Responses {
   restoreItems: Result<{ restored: number; skipped: number }>;
   setListKind: Result<{ list: List }>;
   setInfo: Result<{ item: Item; before: Item[] }>;
+  lookup: Result<{ candidates: Info[] }>;
+  autoLookup: Result<{ found: number; notFound: number; skipped: number }>;
+  getSettings: Result<{ settings: Settings }>;
+  updateSettings: Result<{ settings: Settings }>;
   deleteList: Result<{ deleted: number; moved: number }>;
   importState: Result<{ lists: number; items: number }>;
 }
@@ -118,6 +129,25 @@ export function parseRequest(message: unknown): Request | null {
       if (m.info === null) return { type: "setInfo", itemId: m.itemId, info: null };
       const info = parseInfo(m.info);
       return info ? { type: "setInfo", itemId: m.itemId, info } : null;
+    }
+    case "lookup":
+      return isString(m.itemId) ? { type: "lookup", itemId: m.itemId } : null;
+    case "autoLookup":
+      return isStrings(m.ids) ? { type: "autoLookup", ids: m.ids } : null;
+    case "getSettings":
+      return { type: "getSettings" };
+    case "updateSettings": {
+      const c = m.changes as Record<string, unknown> | null | undefined;
+      if (typeof c !== "object" || c === null) return null;
+      if (c.autoLookup !== undefined && typeof c.autoLookup !== "boolean") return null;
+      if (!optionalString(c.tmdbKey)) return null;
+      return {
+        type: "updateSettings",
+        changes: {
+          ...(typeof c.autoLookup === "boolean" && { autoLookup: c.autoLookup }),
+          ...(isString(c.tmdbKey) && { tmdbKey: c.tmdbKey }),
+        },
+      };
     }
     case "deleteList":
       return isString(m.id) && optionalString(m.moveTo)
