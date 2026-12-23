@@ -4,8 +4,9 @@ A Chrome extension for saving titles you come across on the web (movies, books, 
 into lists. Highlight a title, right-click or press a shortcut, choose a list. Everything stays
 on your device.
 
-> **Status:** being rebuilt as version 2. Milestones M1 (foundation), M2 (saving) and M3
-> (browsing) are done; see [docs/architecture.md](docs/architecture.md) for the design and the roadmap.
+> **Status:** being rebuilt as version 2. Milestones M1 (foundation), M2 (saving), M3
+> (browsing) and M4 (details) are done; see [docs/architecture.md](docs/architecture.md) for
+> the design and the roadmap.
 
 ## Features
 
@@ -23,11 +24,19 @@ on your device.
   rating. Mark items planned, in progress or done, rate them, tag them, add notes, rename them
   or move them to another list, one at a time or many at once. <kbd>Ctrl</kbd>+<kbd>Z</kbd>
   undoes the last changes, deletes included.
-- **Settings page:** your lists with their items, new lists, deleting lists, CSV export per list
-  or for all lists, and JSON backup and restore. Backups from version 1.x can be restored.
-- **Private:** data is kept in `chrome.storage.local` and the extension makes no network
-  requests; even the sites' icons come from the browser's own cache. It has no access to any site: it sees a page only at the moment you save from it
-  (`activeTab`), so installing it shows no warning about your data on websites.
+- **Details:** find the cover, year and author or studio of an item in Open Library (books),
+  AniList (anime) or TMDB (movies and series, with your own free key), and choose the right
+  match. Optionally, new items are looked up as you save them. Covers are kept on your device,
+  so your lists work offline.
+- **Settings page:** your lists with their items and what each holds, new lists, deleting
+  lists, CSV export per list or for all lists, and JSON backup and restore. Backups from
+  version 1.x can be restored.
+- **Private:** data is kept in `chrome.storage.local`. The only network requests are lookups,
+  and they happen only when you ask (or after you turn on automatic lookups): they send the
+  item's title, and for TMDB your key, to the service for its list, and nothing else. Sites'
+  icons come from the browser's own cache. The extension has no access to any site: it sees a
+  page only at the moment you save from it (`activeTab`), so installing it shows no warning
+  about your data on websites.
 
 ## Install from source
 
@@ -78,6 +87,7 @@ src/
   entrypoints/  WXT entry points: background worker, overlay script, side panel, options
   overlay/      the dialog and toast injected into the page you save from
   panel/        the side panel (Preact)
+  lookup/       Open Library, AniList and TMDB: requests, answers, cache and covers
   ui/           DOM helpers and the stylesheet
 tests/          unit tests, mirroring src/
 e2e/            Playwright tests against the built extension
