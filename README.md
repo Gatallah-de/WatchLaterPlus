@@ -69,15 +69,16 @@ one.
 
 ## Development
 
-| Command            | What it does                                                                     |
-| ------------------ | -------------------------------------------------------------------------------- |
-| `npm run dev`      | WXT dev mode: rebuilds and reloads the extension on every change                 |
-| `npm run build`    | Builds `.output/chrome-mv3` and checks its permissions                           |
-| `npm run zip`      | A zip of the build (releases are built by `.github/workflows/release.yml`)       |
-| `npm test`         | Unit tests (Vitest)                                                              |
-| `npm run test:e2e` | Builds the test variant, then runs the end-to-end tests in Chromium (Playwright) |
-| `npm run check`    | Formatting, lint, type check and unit tests, as CI runs them                     |
-| `npm run format`   | Formats everything with Prettier                                                 |
+| Command            | What it does                                                                      |
+| ------------------ | --------------------------------------------------------------------------------- |
+| `npm run dev`      | WXT dev mode: rebuilds and reloads the extension on every change                  |
+| `npm run build`    | Builds `.output/chrome-mv3` and checks its permissions                            |
+| `npm run zip`      | A zip of the build (releases are built by `.github/workflows/release.yml`)        |
+| `npm run icons`    | Renders `assets/icon.svg` into the PNGs in `public/icon/` (Playwright's Chromium) |
+| `npm test`         | Unit tests (Vitest)                                                               |
+| `npm run test:e2e` | Builds the test variant, then runs the end-to-end tests in Chromium (Playwright)  |
+| `npm run check`    | Formatting, lint, type check and unit tests, as CI runs them                      |
+| `npm run format`   | Formats everything with Prettier                                                  |
 
 The end-to-end tests need Playwright's Chromium once: `npx playwright install chromium`.
 Branded Chrome and Edge no longer load unpacked extensions from the command line, so the tests

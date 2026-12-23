@@ -12,6 +12,7 @@
     "dev": "wxt",
     "build": "wxt build && node scripts/check-manifest.mjs .output/chrome-mv3",
     "zip": "wxt zip",
+    "icons": "node scripts/icons.mjs",
     "postinstall": "wxt prepare",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm test",
     "format": "prettier --write .",
