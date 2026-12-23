@@ -28,7 +28,7 @@ storage.js     # Storage API (getState, setState, createList, deleteList, etc.)
 exporters.js   # JSON/CSV export utilities
 assets/            # Icons
 
-````
+```
 
 ---
 
@@ -38,6 +38,8 @@ assets/            # Icons
    ```bash
    git clone https://github.com/Gatallah-de/WatchLaterPlus.git
    cd watchlater-plus
+   ```
+
 ````
 
 2. Load into Chrome:
@@ -161,3 +163,4 @@ Follow a clear convention:
 
 MIT © 2025 George Atallah
 Free to use, modify, and distribute.
+````

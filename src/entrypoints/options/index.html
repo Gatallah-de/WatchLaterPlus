@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="manifest.open_in_tab" content="true" />
+    <title>WatchLater+ settings</title>
+  </head>
+  <body>
+    <main class="options">
+      <header>
+        <h1>WatchLater+ settings</h1>
+      </header>
+
+      <section aria-labelledby="lists-title">
+        <h2 id="lists-title">Your lists</h2>
+        <div id="lists" aria-busy="true"></div>
+
+        <p id="pendingTitle" class="note" hidden></p>
+        <form id="newListForm" class="list-form" autocomplete="off">
+          <label for="newListName" class="sr-only">New list name</label>
+          <input
+            id="newListName"
+            type="text"
+            placeholder="New list name (e.g. Podcasts)"
+            maxlength="60"
+            required
+          />
+          <button type="submit" class="btn--primary">Add list</button>
+        </form>
+        <p id="listStatus" class="status" role="status"></p>
+      </section>
+
+      <section aria-labelledby="backup-title">
+        <h2 id="backup-title">Backup and restore</h2>
+        <div class="backup-row">
+          <button id="exportJson" type="button">Export backup (JSON)</button>
+          <button id="exportCsvAll" type="button">Export all lists (CSV)</button>
+        </div>
+        <div class="backup-row">
+          <label for="importFile">Restore a backup:</label>
+          <input id="importFile" type="file" accept=".json,application/json" />
+          <button id="importButton" type="button" disabled>Restore</button>
+        </div>
+        <p class="host">
+          CSV files are for spreadsheets; keep a JSON backup to restore your data later. Restoring
+          replaces all current lists and items. Backups from WatchLater+ 1.x work too.
+        </p>
+        <p id="backupStatus" class="status" role="status"></p>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
