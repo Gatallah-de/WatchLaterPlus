@@ -1,0 +1,16 @@
+package-lock.json
+.output/
+.wxt/
+playwright-report/
+test-results/
+public/
+# The JavaScript extension being replaced; removed once the WXT entrypoints land.
+manifest.json
+_locales/
+src/background/
+src/content/
+src/options/
+src/popup/
+src/shared/
+src/styles.css
+README.md
