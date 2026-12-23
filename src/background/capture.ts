@@ -8,7 +8,7 @@
  */
 
 import { addItem } from "../core/ops";
-import type { Env } from "../core/schema";
+import type { Env, Item } from "../core/schema";
 import { parseSource, type Source } from "../core/source";
 import { savedToast } from "../messaging/feedback";
 import type { OverlayCall } from "../messaging/protocol";
@@ -25,6 +25,8 @@ export interface CaptureDeps {
   flashBadge: (tabId: number, ok: boolean) => void;
   /** Opens the options page with these query parameters. */
   openOptions: (params: Record<string, string>) => Promise<void>;
+  /** Told about every newly saved item (for automatic lookups). */
+  onItemAdded?: (item: Item) => void;
 }
 
 /** The parts of `contextMenus.OnClickData` and `tabs.Tab` that are used. */
@@ -38,7 +40,14 @@ export interface TabInfo {
   title?: string | undefined;
 }
 
-export function createCapture({ store, env, showInTab, flashBadge, openOptions }: CaptureDeps) {
+export function createCapture({
+  store,
+  env,
+  showInTab,
+  flashBadge,
+  openOptions,
+  onItemAdded,
+}: CaptureDeps) {
   async function saveToList(
     tabId: number,
     listId: string,
@@ -50,6 +59,7 @@ export function createCapture({ store, env, showInTab, flashBadge, openOptions }
       const listName = state.lists.find((l) => l.id === listId)?.name ?? "";
       return { state: next, result: { result, listName } };
     });
+    if (outcome.result.ok && outcome.result.added) onItemAdded?.(outcome.result.item);
     const call = savedToast(outcome.result, outcome.listName);
     if (!(await showInTab(tabId, call))) flashBadge(tabId, outcome.result.ok);
   }

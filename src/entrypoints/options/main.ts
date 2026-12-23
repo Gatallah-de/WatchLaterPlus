@@ -7,7 +7,7 @@ import {
   listCsv,
   listCsvFileName,
 } from "../../core/export";
-import type { List, State } from "../../core/schema";
+import { KINDS, KIND_LABELS, isKind, type List, type State } from "../../core/schema";
 import { parseSource } from "../../core/source";
 import { normalizeTitle } from "../../core/text";
 import { onDataChanged, send } from "../../messaging/client";
@@ -23,6 +23,11 @@ const backupStatus = byId("backupStatus");
 const exportCsvAllButton = byId("exportCsvAll", HTMLButtonElement);
 const importFile = byId("importFile", HTMLInputElement);
 const importButton = byId("importButton", HTMLButtonElement);
+const autoLookup = byId("autoLookup", HTMLInputElement);
+const tmdbForm = byId("tmdbForm", HTMLFormElement);
+const tmdbKey = byId("tmdbKey", HTMLInputElement);
+const tmdbRemove = byId("tmdbRemove", HTMLButtonElement);
+const detailsStatus = byId("detailsStatus");
 
 let state: State | undefined;
 
@@ -48,6 +53,7 @@ function renderList(current: State, list: List): HTMLElement {
       h(
         "div",
         { class: "list-actions" },
+        kindSelect(list),
         h(
           "button",
           {
@@ -102,6 +108,30 @@ function renderList(current: State, list: List): HTMLElement {
           )),
     ),
   );
+}
+
+/** "Holds: Books": decides where the list's items are looked up. */
+function kindSelect(list: List): HTMLElement {
+  const select = h(
+    "select",
+    {
+      class: "mini-select",
+      "aria-label": `What “${list.name}” holds`,
+      onchange: (event) => {
+        const value = (event.currentTarget as HTMLSelectElement).value;
+        void send({ type: "setListKind", id: list.id, kind: isKind(value) ? value : null }).then(
+          (response) => {
+            if (!response.ok) showStatus(listStatus, response.error, "error");
+          },
+        );
+      },
+    },
+    ...KINDS.map((kind) =>
+      h("option", { value: kind, selected: list.kind === kind }, KIND_LABELS[kind]),
+    ),
+    h("option", { value: "", selected: !list.kind }, "Something else"),
+  );
+  return h("label", { class: "kind" }, h("span", { class: "host" }, "Holds "), select);
 }
 
 async function deleteList(list: List, itemCount: number) {
@@ -208,6 +238,51 @@ byId("openShortcuts").addEventListener("click", () => {
   void browser.tabs.create({ url: "chrome://extensions/shortcuts" });
 });
 
+/* --------------------------- looking up details ----------------------- */
+
+async function loadSettings() {
+  const response = await send({ type: "getSettings" });
+  if (!response.ok) {
+    showStatus(detailsStatus, response.error, "error");
+    return;
+  }
+  autoLookup.checked = response.settings.autoLookup;
+  tmdbRemove.hidden = !response.settings.tmdbKey;
+  tmdbKey.placeholder = response.settings.tmdbKey
+    ? "A key is saved. Paste another to replace it"
+    : "API key or read access token";
+}
+
+async function saveSettings(changes: { autoLookup?: boolean; tmdbKey?: string }, done: string) {
+  const response = await send({ type: "updateSettings", changes });
+  if (!response.ok) {
+    showStatus(detailsStatus, response.error, "error");
+    return;
+  }
+  showStatus(detailsStatus, done);
+  tmdbKey.value = "";
+  await loadSettings();
+}
+
+autoLookup.addEventListener("change", () => {
+  void saveSettings(
+    { autoLookup: autoLookup.checked },
+    autoLookup.checked
+      ? "New items will be looked up as you save them."
+      : "Automatic lookups are off.",
+  );
+});
+
+tmdbForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!tmdbKey.value.trim()) return;
+  void saveSettings({ tmdbKey: tmdbKey.value }, "Saved the TMDB key.");
+});
+
+tmdbRemove.addEventListener("click", () => {
+  void saveSettings({ tmdbKey: "" }, "Removed the TMDB key.");
+});
+
 /* -------------------------------- load ------------------------------- */
 
 async function load() {
@@ -219,3 +294,4 @@ async function load() {
 onDataChanged(() => void load());
 showPending();
 void load();
+void loadSettings();

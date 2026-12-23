@@ -64,7 +64,7 @@ test("lists everything newest first and narrows it by search, list and status", 
 test("edits status, rating, tags, notes and title in the item's details", async ({ openPage }) => {
   const panel = await panelWith(openPage, ["movies", "Dune"]);
   await titles(panel).first().click();
-  const editor = panel.getByRole("group", { name: "Details of “Dune”" });
+  const editor = panel.getByRole("group", { name: "Edit “Dune”" });
 
   await editor.getByRole("button", { name: "In progress" }).click();
   await expect(panel.locator(".pill")).toHaveText("In progress");

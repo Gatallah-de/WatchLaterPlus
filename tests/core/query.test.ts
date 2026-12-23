@@ -33,6 +33,14 @@ const state: State = {
       createdAt: 1,
       notes: "See it in IMAX",
       tags: ["sci-fi"],
+      info: {
+        provider: "tmdb",
+        id: "movie/693134",
+        url: "https://www.themoviedb.org/movie/693134",
+        title: "Dune: Part Two",
+        year: 2024,
+        creator: "Denis Villeneuve",
+      },
     },
   ],
 };
@@ -58,6 +66,7 @@ describe("queryItems", () => {
     expect(titles({ text: "SCI" })).toEqual(["Dune 2"]);
     expect(titles({ text: "imdb 1995" })).toEqual(["Heat"]);
     expect(titles({ text: "imdb alien" })).toEqual([]);
+    expect(titles({ text: "villeneuve 2024" })).toEqual(["Dune 2"]);
     expect(titles({ text: "   " })).toHaveLength(4);
   });
 

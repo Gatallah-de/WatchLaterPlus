@@ -14,7 +14,7 @@ export const SORT_LABELS: Readonly<Record<Sort, string>> = {
 };
 
 export interface Query {
-  /** Words that must all appear in the title, notes, tags or source. */
+  /** Words that must all appear in the title, notes, tags, source or looked-up details. */
   text: string;
   listId?: string | undefined;
   status?: Status | undefined;
@@ -32,6 +32,7 @@ export function fold(text: string): string {
 function searchText(item: Item): string {
   const parts = [item.title, item.notes ?? "", ...(item.tags ?? [])];
   if (item.source) parts.push(sourceHost(item.source), item.source.title ?? "");
+  if (item.info) parts.push(item.info.title, item.info.creator ?? "", String(item.info.year ?? ""));
   return fold(parts.join("\n"));
 }
 

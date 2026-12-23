@@ -12,9 +12,11 @@ function setup({ scriptable = true } = {}) {
   const shown: { tabId: number; call: OverlayCall }[] = [];
   const badges: { tabId: number; ok: boolean }[] = [];
   const opened: Record<string, string>[] = [];
+  const added: string[] = [];
   const capture = createCapture({
     store,
     env,
+    onItemAdded: (item) => added.push(item.title),
     showInTab: (tabId, call) => {
       if (scriptable) shown.push({ tabId, call });
       return Promise.resolve(scriptable);
@@ -25,13 +27,20 @@ function setup({ scriptable = true } = {}) {
       return Promise.resolve();
     },
   });
-  return { capture, store, shown, badges, opened };
+  return { capture, store, shown, badges, opened, added };
 }
 
 const page = { pageUrl: "https://www.imdb.com/title/tt1160419/" };
 const tab = { id: 7, title: "Dune (2021) - IMDb" };
 
 describe("context menu: add to a list", () => {
+  it("reports new items for automatic lookups, but not titles the list already holds", async () => {
+    const { capture, added } = setup();
+    await capture.onMenuClick({ menuItemId: "add:movies", selectionText: "Dune", ...page }, tab);
+    await capture.onMenuClick({ menuItemId: "add:movies", selectionText: "dune", ...page }, tab);
+    expect(added).toEqual(["Dune"]);
+  });
+
   it("saves the selection with its page and confirms in the page with Undo", async () => {
     const { capture, store, shown, badges } = setup();
     await capture.onMenuClick({ menuItemId: "add:movies", selectionText: " Dune ", ...page }, tab);

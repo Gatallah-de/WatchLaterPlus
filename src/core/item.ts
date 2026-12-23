@@ -1,5 +1,6 @@
 /** Building items, and reading their fields from untrusted input. */
 
+import { parseInfo, type Info } from "./info";
 import { isRating, isStatus, type Item, type Rating, type Status } from "./schema";
 import { parseSource, type Source } from "./source";
 import { normalizeNotes, normalizeTags, normalizeTitle } from "./text";
@@ -15,6 +16,7 @@ export interface ItemFields {
   rating?: Rating | undefined;
   notes?: string | undefined;
   tags?: readonly string[] | undefined;
+  info?: Info | undefined;
 }
 
 /**
@@ -23,7 +25,7 @@ export interface ItemFields {
  * so the same item always serialises to the same JSON. Notes and tags are cleaned here.
  */
 export function makeItem(fields: ItemFields): Item {
-  const { id, listId, title, createdAt, source, status, rating } = fields;
+  const { id, listId, title, createdAt, source, status, rating, info } = fields;
   const notes = fields.notes === undefined ? "" : normalizeNotes(fields.notes);
   const tags = fields.tags === undefined ? [] : normalizeTags(fields.tags);
   return {
@@ -36,11 +38,12 @@ export function makeItem(fields: ItemFields): Item {
     ...(rating && { rating }),
     ...(notes && { notes }),
     ...(tags.length > 0 && { tags }),
+    ...(info && { info }),
   };
 }
 
 /** What a person can change about an item besides its list. `rating: null` removes the rating. */
-export interface Details {
+export interface ItemChanges {
   title?: string;
   status?: Status;
   rating?: Rating | null;
@@ -57,7 +60,7 @@ export interface Details {
  */
 export function parseOptionalFields(
   raw: Record<string, unknown>,
-): Pick<ItemFields, "source" | "status" | "rating" | "notes" | "tags"> {
+): Pick<ItemFields, "source" | "status" | "rating" | "notes" | "tags" | "info"> {
   return {
     source: parseSource(raw.source),
     status: isStatus(raw.status) ? raw.status : undefined,
@@ -66,6 +69,7 @@ export function parseOptionalFields(
     tags: Array.isArray(raw.tags)
       ? raw.tags.filter((t): t is string => typeof t === "string")
       : undefined,
+    info: parseInfo(raw.info),
   };
 }
 

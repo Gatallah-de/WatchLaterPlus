@@ -24,13 +24,37 @@ const v3Backup = {
 };
 
 describe("migrate", () => {
-  it("reads a 1.x backup unchanged apart from the version and settings", () => {
+  it("reads a 1.x backup unchanged apart from the version, settings and guessed list kinds", () => {
     const state = migrated(v3Backup);
     expect(state).toEqual({
       version: STATE_VERSION,
-      lists: v3Backup.lists,
+      lists: [
+        { ...v3Backup.lists[0], kind: "movie" },
+        { ...v3Backup.lists[1], kind: "book" },
+      ],
       items: v3Backup.items,
     });
+  });
+
+  it("guesses list kinds only for data from before version 7", () => {
+    const lists = [
+      { id: "a", name: "Anime to watch" },
+      { id: "b", name: "Podcasts" },
+      { id: "c", name: "Films", kind: "book" },
+      { id: "d", name: "To read", kind: "podcast" },
+    ];
+    expect(migrated({ version: 6, lists }).lists.map((l) => l.kind)).toEqual([
+      "anime",
+      undefined,
+      "book",
+      "book",
+    ]);
+    expect(migrated({ version: 7, lists }).lists.map((l) => l.kind)).toEqual([
+      undefined,
+      undefined,
+      "book",
+      undefined,
+    ]);
   });
 
   it("leaves valid current data exactly as it is", () => {
@@ -160,6 +184,50 @@ describe("migrate", () => {
       { id: "2", listId: "m", title: "B", createdAt: 2 },
       { id: "3", listId: "m", title: "C", createdAt: 3 },
       { id: "4", listId: "m", title: "D", createdAt: 4 },
+    ]);
+  });
+
+  it("keeps valid looked-up info and drops info with links off the provider's site", () => {
+    const info = {
+      provider: "openlibrary",
+      id: "/works/OL893415W",
+      url: "https://openlibrary.org/works/OL893415W",
+      title: "Dune",
+      year: 1965,
+      creator: "Frank Herbert",
+      cover: "https://covers.openlibrary.org/b/id/11481354-M.jpg",
+    };
+    const state = migrated({
+      version: 7,
+      lists: [{ id: "m", name: "M" }],
+      items: [
+        { id: "1", listId: "m", title: "A", createdAt: 1, info },
+        {
+          id: "2",
+          listId: "m",
+          title: "B",
+          createdAt: 2,
+          info: { ...info, url: "https://evil.example/" },
+        },
+        {
+          id: "3",
+          listId: "m",
+          title: "C",
+          createdAt: 3,
+          info: { ...info, cover: "https://evil.example/x.jpg", year: 12 },
+        },
+      ],
+    });
+    expect(state.items.map((i) => i.info)).toEqual([
+      info,
+      undefined,
+      {
+        provider: "openlibrary",
+        id: info.id,
+        url: info.url,
+        title: "Dune",
+        creator: "Frank Herbert",
+      },
     ]);
   });
 

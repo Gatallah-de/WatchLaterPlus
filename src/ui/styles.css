@@ -198,6 +198,7 @@ h3 {
 
 input[type="text"],
 input[type="search"],
+input[type="password"],
 select {
   appearance: none;
   padding: 8px 10px;
@@ -401,7 +402,21 @@ button.danger:hover {
 }
 .list-actions {
   display: flex;
+  align-items: center;
   gap: 8px;
+}
+select.mini-select {
+  width: 150px;
+  min-width: 0;
+  padding: 3px 8px;
+  font-size: 12px;
+}
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 4px;
+  cursor: pointer;
 }
 .count {
   font-weight: 400;

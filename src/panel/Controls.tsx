@@ -103,6 +103,7 @@ export function BulkBar(props: {
   onTag: (tag: string) => void;
   onMove: (listId: string) => void;
   onDelete: () => void;
+  onLookUp: () => void;
 }) {
   const { state, shownIds, selected, onSelect } = props;
   const allShown = shownIds.length > 0 && shownIds.every((id) => selected.has(id));
@@ -162,6 +163,14 @@ export function BulkBar(props: {
             ))}
           </select>
           <TagAdder onTag={props.onTag} />
+          <button
+            type="button"
+            class="mini"
+            title="Sends the titles to the lists' services and applies exact matches"
+            onClick={props.onLookUp}
+          >
+            Find details
+          </button>
           <button type="button" class="mini danger" onClick={props.onDelete}>
             Delete
           </button>

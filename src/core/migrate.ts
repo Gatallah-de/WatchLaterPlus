@@ -3,6 +3,7 @@
 import {
   STATE_VERSION,
   defaultLists,
+  isKind,
   fail,
   type Env,
   type Item,
@@ -10,6 +11,7 @@ import {
   type Result,
   type State,
 } from "./schema";
+import { guessKind } from "./info";
 import { makeItem, parseOptionalFields } from "./item";
 import { normalizeListName, normalizeTitle, titleKey } from "./text";
 
@@ -25,13 +27,15 @@ export function migrate(raw: unknown, env: Env): Result<{ state: State }> {
   if (typeof raw.version === "number" && raw.version > STATE_VERSION) {
     return fail("This data comes from a newer version of WatchLater+. Update the extension first.");
   }
-  // Versions 3 to 6 share the list and item shape (5 and 6 only add optional item fields), so
-  // one repair pass covers all of them.
+  // Versions 3 to 7 share the list and item shape (5 to 7 only add optional fields), so one
+  // repair pass covers all of them.
   return { ok: true, state: repair(raw, env) };
 }
 
 /**
  * - Lists without a name get one; missing or repeated list ids get a new unique id.
+ * - Before version 7, a list's kind is guessed from its name; later, an invalid kind is
+ *   dropped.
  * - With no lists left, the default lists are created.
  * - Items with an empty title are dropped; missing or repeated item ids are replaced.
  * - Items whose list does not exist move to the first list.
@@ -41,13 +45,16 @@ export function migrate(raw: unknown, env: Env): Result<{ state: State }> {
  *   status, a rating that is not 1 to 5, and anything in the tags that is not text.
  */
 function repair(raw: Record<string, unknown>, env: Env): State {
+  const guessed = !(typeof raw.version === "number" && raw.version >= 7);
   const lists: List[] = [];
   const listIds = new Set<string>();
   for (const entry of arrayOf(raw.lists)) {
     if (!isRecord(entry)) continue;
     const id = uniqueId(asString(entry.id) || env.newId(), listIds);
     const name = normalizeListName(asString(entry.name)) || "Untitled list";
-    lists.push({ id, name, createdAt: timestamp(entry.createdAt, env) });
+    const kind = isKind(entry.kind) ? entry.kind : guessed ? guessKind(name) : undefined;
+    const createdAt = timestamp(entry.createdAt, env);
+    lists.push(kind ? { id, name, createdAt, kind } : { id, name, createdAt });
   }
   if (lists.length === 0) {
     for (const list of defaultLists(env)) {

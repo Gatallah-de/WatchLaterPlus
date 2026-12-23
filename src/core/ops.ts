@@ -8,11 +8,13 @@ import {
   type Change,
   type Env,
   type Item,
+  type Kind,
   type List,
   type Result,
   type State,
 } from "./schema";
-import { makeItem, sameItem, type Details } from "./item";
+import { guessKind, type Info } from "./info";
+import { makeItem, sameItem, type ItemChanges } from "./item";
 import type { Source } from "./source";
 import { normalizeListName, normalizeTag, normalizeTitle, titleKey } from "./text";
 
@@ -23,7 +25,9 @@ export function createList(state: State, name: string, env: Env): Change<Result<
   if (state.lists.some((l) => l.name.toLowerCase() === lower)) {
     return { state, result: fail(`There is already a list called “${clean}”.`) };
   }
-  const list: List = { id: env.newId(), name: clean, createdAt: env.now() };
+  const fields = { id: env.newId(), name: clean, createdAt: env.now() };
+  const kind = guessKind(clean);
+  const list: List = kind ? { ...fields, kind } : fields;
   return { state: { ...state, lists: [...state.lists, list] }, result: { ok: true, list } };
 }
 
@@ -71,13 +75,13 @@ export function deleteItems(
 export function updateItems(
   state: State,
   ids: readonly string[],
-  details: Details,
+  changes: ItemChanges,
 ): Change<Result<{ updated: number; before: Item[] }>> {
   const targets = new Set(ids);
   let title: string | undefined;
-  if (details.title !== undefined) {
+  if (changes.title !== undefined) {
     if (ids.length !== 1) return { state, result: fail("Rename one item at a time.") };
-    title = normalizeTitle(details.title);
+    title = normalizeTitle(changes.title);
     if (!title) return { state, result: fail("Give the item a title.") };
     const item = state.items.find((i) => i.id === ids[0]);
     const key = titleKey(title);
@@ -91,20 +95,20 @@ export function updateItems(
     }
   }
 
-  const add = (details.addTags ?? []).map(normalizeTag);
-  const remove = new Set((details.removeTags ?? []).map(normalizeTag));
+  const add = (changes.addTags ?? []).map(normalizeTag);
+  const remove = new Set((changes.removeTags ?? []).map(normalizeTag));
   const before: Item[] = [];
   const items = state.items.map((item) => {
     if (!targets.has(item.id)) return item;
-    const tags = [...(details.tags ?? item.tags ?? []), ...add].filter(
+    const tags = [...(changes.tags ?? item.tags ?? []), ...add].filter(
       (t) => !remove.has(normalizeTag(t)),
     );
     const next = makeItem({
       ...item,
       title: title ?? item.title,
-      status: details.status ?? item.status,
-      rating: details.rating === null ? undefined : (details.rating ?? item.rating),
-      notes: details.notes ?? item.notes,
+      status: changes.status ?? item.status,
+      rating: changes.rating === null ? undefined : (changes.rating ?? item.rating),
+      notes: changes.notes ?? item.notes,
       tags,
     });
     if (sameItem(item, next)) return item;
@@ -228,5 +232,41 @@ export function deleteList(
   return {
     state: { ...state, lists, items },
     result: { ok: true, deleted: inList.length - moved, moved },
+  };
+}
+
+/** Sets what a list holds, or with `null` that its items are not looked up. */
+export function setListKind(
+  state: State,
+  id: string,
+  kind: Kind | null,
+): Change<Result<{ list: List }>> {
+  const list = state.lists.find((l) => l.id === id);
+  if (!list) return { state, result: fail("That list no longer exists.") };
+  if ((list.kind ?? null) === kind) return { state, result: { ok: true, list } };
+  const fields = { id: list.id, name: list.name, createdAt: list.createdAt };
+  const next: List = kind ? { ...fields, kind } : fields;
+  return {
+    state: { ...state, lists: state.lists.map((l) => (l === list ? next : l)) },
+    result: { ok: true, list: next },
+  };
+}
+
+/**
+ * Sets the details looked up for an item, or removes them with `null`. `before` holds the
+ * item as it was, for undo.
+ */
+export function setInfo(
+  state: State,
+  itemId: string,
+  info: Info | null,
+): Change<Result<{ item: Item; before: Item[] }>> {
+  const item = state.items.find((i) => i.id === itemId);
+  if (!item) return { state, result: fail("That item no longer exists.") };
+  const next = makeItem({ ...item, info: info ?? undefined });
+  if (sameItem(item, next)) return { state, result: { ok: true, item, before: [] } };
+  return {
+    state: { ...state, items: state.items.map((i) => (i === item ? next : i)) },
+    result: { ok: true, item: next, before: [item] },
   };
 }

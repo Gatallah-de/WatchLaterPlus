@@ -2,14 +2,35 @@ import { browser } from "wxt/browser";
 import { defineBackground } from "wxt/utils/define-background";
 import { createCapture } from "../background/capture";
 import { createHandler } from "../background/handlers";
+import { thumbnail } from "../background/thumbnail";
 import { menuEntries, menuSignature } from "../background/menus";
 import { browserEnv, type List, type State } from "../core/schema";
+import { createLookup } from "../lookup/service";
 import { OVERLAY_GLOBAL, type OverlayCall } from "../messaging/protocol";
+import { createSettingsStore } from "../store/settings";
 import { STATE_KEY, createStore } from "../store/store";
 
 export default defineBackground(() => {
   const store = createStore(browser.storage.local, browserEnv);
-  const handle = createHandler(store, browserEnv);
+  const settings = createSettingsStore(browser.storage.local);
+  const lookup = createLookup({
+    store,
+    area: browser.storage.local,
+    // Looked up at call time, so the e2e tests can stand in for the network.
+    fetch: (url, init) => globalThis.fetch(url, init),
+    thumbnail,
+    now: () => Date.now(),
+  });
+  const handle = createHandler(store, browserEnv, { lookup, settings });
+
+  // Once per browser start: forget old cached answers and covers no item uses any more.
+  const cleanUp = () =>
+    browser.storage.local
+      .get(null)
+      .then((all) => lookup.cleanUp(all))
+      .catch((error: unknown) => {
+        console.warn("WatchLater+ could not clean up its cache", error);
+      });
 
   // The toolbar button opens the library in the side panel. The setting persists, but setting
   // it on every start keeps it right after an update from a version that had a popup.
@@ -59,8 +80,14 @@ export default defineBackground(() => {
         console.error("Could not read the lists", error);
       },
     );
-  browser.runtime.onInstalled.addListener(() => void buildMenuFromStore());
-  browser.runtime.onStartup.addListener(() => void buildMenuFromStore());
+  browser.runtime.onInstalled.addListener(() => {
+    void buildMenuFromStore();
+    void cleanUp();
+  });
+  browser.runtime.onStartup.addListener(() => {
+    void buildMenuFromStore();
+    void cleanUp();
+  });
 
   // Whoever changed the lists, the menu follows.
   browser.storage.onChanged.addListener((changes, areaName) => {
@@ -75,6 +102,7 @@ export default defineBackground(() => {
     env: browserEnv,
     showInTab,
     flashBadge,
+    onItemAdded: (item) => void lookup.onItemAdded(item),
     openOptions: async (params) => {
       const url = new URL(browser.runtime.getURL("/options.html"));
       for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value);

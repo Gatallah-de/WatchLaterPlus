@@ -112,7 +112,7 @@
 
 .item__row {
   display: grid;
-  grid-template-columns: 16px 16px 1fr;
+  grid-template-columns: 16px 28px 1fr;
   gap: 8px;
   align-items: start;
   padding: 8px 6px;
@@ -121,14 +121,27 @@
   margin: 3px 0 0;
 }
 
+.item__media {
+  display: flex;
+  justify-content: center;
+}
 .favicon {
   width: 16px;
   height: 16px;
   margin-top: 2px;
   border-radius: 3px;
 }
-.favicon--none {
-  display: inline-block; /* keeps the titles aligned */
+.cover {
+  width: 28px;
+  height: 42px;
+  object-fit: cover;
+  border-radius: 3px;
+  box-shadow: var(--shadow-sm);
+}
+
+.item__info {
+  font-size: 12px;
+  color: var(--text-muted);
 }
 
 .item__main {
@@ -217,7 +230,7 @@ button.tag:hover {
 .editor {
   display: grid;
   gap: 10px;
-  margin: 0 6px 10px 30px;
+  margin: 0 6px 10px 42px;
   padding: 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -343,6 +356,83 @@ button.tag:hover {
   display: grid;
   gap: 4px;
   flex: 1;
+}
+
+.details__chosen {
+  display: flex;
+  gap: 10px;
+}
+.details__cover {
+  width: 60px;
+  height: 90px;
+  object-fit: cover;
+  border-radius: 4px;
+  box-shadow: var(--shadow-sm);
+}
+.details__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.details__text a {
+  color: var(--text);
+  font-weight: 600;
+}
+.details__buttons {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.candidates ul {
+  list-style: none;
+  margin: 0 0 6px;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.candidate {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  padding: 4px;
+  text-align: left;
+}
+.candidate[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+.candidate__cover {
+  flex: none;
+  width: 32px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 3px;
+  background: var(--surface-elev);
+}
+.candidate__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.candidate__title {
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+
+button.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  box-shadow: none;
+}
+button.link:hover {
+  background: none;
+  box-shadow: none;
 }
 
 /* ------------------------- footer and notices -------------------------- */
