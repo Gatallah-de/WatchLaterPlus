@@ -32,7 +32,8 @@ npm run build
 Then open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose
 `.output/chrome-mv3`.
 
-Each CI run also uploads a ready-made zip (`watchlater-plus-chrome`) on its summary page.
+Each CI run also uploads the built extension as `watchlater-plus-chrome` on its summary page:
+unzip it and load that folder.
 
 **Coming from 1.x?** The rebuilt extension is a separate unpacked extension, so it does not see
 the old one's data. Export a JSON backup from the old settings page and restore it in the new
