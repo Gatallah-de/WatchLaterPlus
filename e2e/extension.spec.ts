@@ -116,25 +116,6 @@ test("names a new list for a selection when the page could not ask", async ({ op
   expect(await itemTitles(options)).toEqual(["Serial"]);
 });
 
-test("the content script asks for a list name inside web pages", async ({
-  context,
-  serviceWorker,
-}) => {
-  await context.route("http://example.test/**", (route) =>
-    route.fulfill({ contentType: "text/html", body: "<p>Dune</p>" }),
-  );
-  const page = await context.newPage();
-  await page.goto("http://example.test/");
-  page.once("dialog", (dialog) => void dialog.accept("Podcasts"));
-
-  const answer = await serviceWorker.evaluate(async () => {
-    // Without the "tabs" permission tabs cannot be found by URL; the new page is the active one.
-    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-    return chrome.tabs.sendMessage<object, unknown>(tab?.id ?? -1, { type: "askListName" });
-  });
-  expect(answer).toEqual({ name: "Podcasts" });
-});
-
 test("links each item to the page it was saved from", async ({ openPage }) => {
   const options = await openPage("options.html");
   const url = "https://www.imdb.com/title/tt1160419/";

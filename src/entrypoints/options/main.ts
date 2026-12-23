@@ -1,3 +1,5 @@
+import { browser } from "wxt/browser";
+import { SAVE_COMMAND } from "../../background/capture";
 import {
   allListsCsv,
   backupFileName,
@@ -192,6 +194,18 @@ importButton.addEventListener("click", () => {
       `Restored ${response.lists} list${response.lists === 1 ? "" : "s"} and ${response.items} item${response.items === 1 ? "" : "s"}.`,
     );
   })();
+});
+
+/* ------------------------------ shortcut ----------------------------- */
+
+void browser.commands.getAll().then((commands) => {
+  const shortcut = commands.find((c) => c.name === SAVE_COMMAND)?.shortcut;
+  byId("shortcut").textContent = shortcut || "no shortcut set";
+});
+
+byId("openShortcuts").addEventListener("click", () => {
+  // Edge opens chrome:// addresses as their edge:// counterparts.
+  void browser.tabs.create({ url: "chrome://extensions/shortcuts" });
 });
 
 /* -------------------------------- load ------------------------------- */

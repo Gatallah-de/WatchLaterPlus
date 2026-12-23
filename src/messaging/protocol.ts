@@ -28,14 +28,21 @@ export interface Responses {
 
 export type Response<R extends Request = Request> = Responses[R["type"]];
 
-/** Messages the background worker sends to the content script in a tab. */
-export type TabRequest = { type: "askListName" } | { type: "showError"; message: string };
+/**
+ * What the background worker asks the in-page overlay (entrypoints/overlay) to show. The
+ * overlay is injected only into the tab the person just acted on, and sends any change it
+ * makes as a {@link Request} like every other page.
+ */
+export type OverlayCall =
+  /** A short confirmation; with `undoItemId`, an Undo button deletes that item again. */
+  | { kind: "toast"; message: string; undoItemId?: string; error?: boolean }
+  /** Keyboard shortcut: choose a list for the selected text (read in the page). */
+  | { kind: "saveDialog" }
+  /** "New list…" in the context menu: name a list for `title`. */
+  | { kind: "newListDialog"; title: string };
 
-export interface TabResponses {
-  /** `name` is null when the person cancelled. */
-  askListName: { name: string | null };
-  showError: Record<string, never>;
-}
+/** The name under which the overlay script registers itself in the page's isolated world. */
+export const OVERLAY_GLOBAL = "__watchLaterPlusOverlay";
 
 /** Checks that a message received from another context is a well-formed {@link Request}. */
 export function parseRequest(message: unknown): Request | null {

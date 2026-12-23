@@ -7,8 +7,14 @@ import {
 } from "@playwright/test";
 import path from "node:path";
 
-/** Built by `wxt build`; `npm run test:e2e` builds first. */
-const extensionPath = path.resolve(import.meta.dirname, "../.output/chrome-mv3");
+/**
+ * Built by `wxt build --mode e2e` (`npm run test:e2e` builds first). It differs from the
+ * production build in three ways, all checked by scripts/check-manifest.mjs on the real one:
+ * host access to http://example.test/ so the overlay can be injected without a click, an
+ * open shadow root so tests can reach the overlay, and a hook (`__watchLaterPlusTest`) that
+ * runs what a context menu click or the keyboard shortcut would.
+ */
+const extensionPath = path.resolve(import.meta.dirname, "../.output/chrome-mv3-e2e");
 
 interface Fixtures {
   context: BrowserContext;

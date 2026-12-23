@@ -29,7 +29,7 @@ function render(state: State) {
       h(
         "p",
         { class: "sub" },
-        "Nothing saved yet. Select text on a page, right-click it and add it to a list.",
+        "Nothing saved yet. Select text on a page, then right-click it or press the WatchLater+ shortcut (Alt+Shift+S unless you changed it).",
       ),
     );
   }
