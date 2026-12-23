@@ -54,7 +54,14 @@ export interface Responses {
   setListKind: Result<{ list: List }>;
   setInfo: Result<{ item: Item; before: Item[] }>;
   lookup: Result<{ candidates: Info[] }>;
-  autoLookup: Result<{ found: number; notFound: number; skipped: number }>;
+  /** `failed` items were not looked up because their service failed with `error`. */
+  autoLookup: Result<{
+    found: number;
+    notFound: number;
+    skipped: number;
+    failed: number;
+    error?: string;
+  }>;
   getSettings: Result<{ settings: Settings }>;
   updateSettings: Result<{ settings: Settings }>;
   deleteList: Result<{ deleted: number; moved: number }>;

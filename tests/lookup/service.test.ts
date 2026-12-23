@@ -156,7 +156,13 @@ describe("auto", () => {
       ["podcasts", "Serial"],
     ]);
     const ids = ["dune", "Dune Chronicles", "Sousou no Frieren", "Serial"].map(idOf);
-    expect(await lookup.auto(ids)).toEqual({ ok: true, found: 2, notFound: 1, skipped: 1 });
+    expect(await lookup.auto(ids)).toEqual({
+      ok: true,
+      found: 2,
+      notFound: 1,
+      skipped: 1,
+      failed: 0,
+    });
     const items = (await store.read()).items;
     expect(items.map((i) => [i.title, i.info?.title])).toEqual([
       ["Serial", undefined],
@@ -170,18 +176,26 @@ describe("auto", () => {
       found: 0,
       notFound: 0,
       skipped: 1,
+      failed: 0,
     });
   });
 
-  it("stops at the first error", async () => {
-    const { lookup, idOf } = setup([
-      ["movies", "Dune"],
-      ["books", "Emma"],
+  it("carries on past a service that fails, skipping its other items", async () => {
+    const { lookup, idOf, requests, store } = setup([
+      ["movies", "Heat"],
+      ["movies", "Alien"],
+      ["books", "Dune"],
     ]);
-    expect(await lookup.auto([idOf("Dune"), idOf("Emma")])).toEqual({
-      ok: false,
+    expect(await lookup.auto([idOf("Heat"), idOf("Alien"), idOf("Dune")])).toEqual({
+      ok: true,
+      found: 1,
+      notFound: 0,
+      skipped: 0,
+      failed: 2,
       error: "Add your TMDB key in settings to look up movies and series.",
     });
+    expect(requests.filter((u) => u.includes("themoviedb"))).toEqual([]);
+    expect((await store.read()).items.find((i) => i.title === "Dune")?.info?.title).toBe("Dune");
   });
 
   it("looks up new items only when the setting is on", async () => {

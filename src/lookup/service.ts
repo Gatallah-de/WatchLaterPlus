@@ -167,26 +167,38 @@ export function createLookup({ store, area, fetch, thumbnail, now }: LookupDeps)
   /**
    * Looks items up and applies a candidate only when its title is the item's title (compared
    * like duplicates are); anything less certain is left for the person to choose. Items that
-   * already have details are skipped. Stops at the first error, which is returned.
+   * already have details, or whose list holds something else, are skipped. When a service
+   * fails, it is not asked again for the remaining items, which count as failed, and the
+   * first error is returned with the counts; the other services carry on.
    */
   async function auto(
     ids: readonly string[],
-  ): Promise<Result<{ found: number; notFound: number; skipped: number }>> {
+  ): Promise<
+    Result<{ found: number; notFound: number; skipped: number; failed: number; error?: string }>
+  > {
     let found = 0;
     let notFound = 0;
     let skipped = 0;
+    let failedItems = 0;
+    const failed = new Map<Provider, string>();
     for (const id of ids) {
       const t = target(await store.read(), id);
       if (!t.ok || t.item.info) {
         skipped++;
         continue;
       }
+      if (failed.has(t.provider)) {
+        failedItems++;
+        continue;
+      }
       let list: Candidate[];
       try {
         list = await candidates(t.provider, t.item.title);
       } catch (error) {
-        if (error instanceof LookupError) return fail(error.message);
-        throw error;
+        if (!(error instanceof LookupError)) throw error;
+        failed.set(t.provider, error.message);
+        failedItems++;
+        continue;
       }
       const key = titleKey(t.item.title);
       const match = list.find((c) =>
@@ -200,7 +212,15 @@ export function createLookup({ store, area, fetch, thumbnail, now }: LookupDeps)
       if (applied.ok) found++;
       else skipped++;
     }
-    return { ok: true, found, notFound, skipped };
+    const [error] = failed.values();
+    return {
+      ok: true,
+      found,
+      notFound,
+      skipped,
+      failed: failedItems,
+      ...(error !== undefined && { error }),
+    };
   }
 
   // Automatic lookups of new items run one after another, so a burst of saves does not
@@ -212,7 +232,9 @@ export function createLookup({ store, area, fetch, thumbnail, now }: LookupDeps)
     const run = queue.then(async () => {
       if (!(await settings()).autoLookup) return;
       const result = await auto([item.id]);
-      if (!result.ok) console.warn("WatchLater+ could not look up", item.title, result.error);
+      if (result.ok && result.error) {
+        console.warn("WatchLater+ could not look up", item.title, result.error);
+      }
     });
     queue = run.catch((error: unknown) => {
       console.error("WatchLater+ lookup failed", error);
