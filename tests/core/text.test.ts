@@ -3,7 +3,12 @@ import {
   MAX_LIST_NAME_LENGTH,
   MAX_TITLE_LENGTH,
   cleanText,
+  MAX_NOTES_LENGTH,
+  MAX_TAGS,
   normalizeListName,
+  normalizeNotes,
+  normalizeTag,
+  normalizeTags,
   normalizeTitle,
   safeFileName,
   titleKey,
@@ -106,5 +111,35 @@ describe("safeFileName", () => {
   it("falls back when nothing is left", () => {
     expect(safeFileName("...")).toBe("export");
     expect(safeFileName("", "list")).toBe("list");
+  });
+});
+
+describe("normalizeNotes", () => {
+  it("cleans each line but keeps line breaks and one blank line between paragraphs", () => {
+    expect(normalizeNotes("  First\u00A0 line \r\nsecond\u200B\n\n\n\n  Last  \n")).toBe(
+      "First line\nsecond\n\nLast",
+    );
+  });
+
+  it("returns an empty string for whitespace and limits the length", () => {
+    expect(normalizeNotes(" \n \t ")).toBe("");
+    expect(Array.from(normalizeNotes("x".repeat(MAX_NOTES_LENGTH + 5)))).toHaveLength(
+      MAX_NOTES_LENGTH,
+    );
+  });
+});
+
+describe("tags", () => {
+  it("lower-cases a tag and turns commas into spaces", () => {
+    expect(normalizeTag("  Sci-Fi,Classic ")).toBe("sci-fi classic");
+  });
+
+  it("drops empty and repeated tags and keeps at most MAX_TAGS", () => {
+    expect(normalizeTags(["Anime", " ", "anime", "ANIME ", "Rewatch"])).toEqual([
+      "anime",
+      "rewatch",
+    ]);
+    const many = Array.from({ length: MAX_TAGS + 3 }, (_, i) => `t${i}`);
+    expect(normalizeTags(many)).toHaveLength(MAX_TAGS);
   });
 });

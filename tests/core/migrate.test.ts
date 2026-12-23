@@ -123,6 +123,46 @@ describe("migrate", () => {
     expect(state.items[1]).not.toHaveProperty("source");
   });
 
+  it("keeps valid details from version 6, drops invalid ones and leaves out defaults", () => {
+    const state = migrated({
+      version: 6,
+      lists: [{ id: "m", name: "M" }],
+      items: [
+        {
+          tags: ["Sci-Fi", "sci-fi", 5],
+          notes: "  Seen  it\n",
+          rating: 4,
+          status: "done",
+          title: "A",
+          listId: "m",
+          id: "1",
+          createdAt: 1,
+        },
+        { id: "2", listId: "m", title: "B", createdAt: 2, status: "planned", rating: 0 },
+        { id: "3", listId: "m", title: "C", createdAt: 3, status: "dropped", rating: 4.5 },
+        { id: "4", listId: "m", title: "D", createdAt: 4, notes: " ", tags: [" "] },
+      ],
+    });
+    // Same key order whatever the input's order, so the store can compare JSON.
+    expect(JSON.stringify(state.items[0])).toBe(
+      JSON.stringify({
+        id: "1",
+        listId: "m",
+        title: "A",
+        createdAt: 1,
+        status: "done",
+        rating: 4,
+        notes: "Seen it",
+        tags: ["sci-fi"],
+      }),
+    );
+    expect(state.items.slice(1)).toEqual([
+      { id: "2", listId: "m", title: "B", createdAt: 2 },
+      { id: "3", listId: "m", title: "C", createdAt: 3 },
+      { id: "4", listId: "m", title: "D", createdAt: 4 },
+    ]);
+  });
+
   it("replaces invalid timestamps with the current time", () => {
     const state = migrated({
       lists: [{ id: "m", name: "M", createdAt: "yesterday" }],

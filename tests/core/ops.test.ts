@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { addItem, createList, deleteItems, deleteList } from "../../src/core/ops";
+import {
+  addItem,
+  createList,
+  deleteItems,
+  deleteList,
+  moveItems,
+  restoreItems,
+  updateItems,
+} from "../../src/core/ops";
 import { defaultState, type State } from "../../src/core/schema";
 import { testEnv } from "../helpers";
 
@@ -85,12 +93,158 @@ describe("deleteItems", () => {
     const ids = before.items.map((i) => i.id);
     const { state, result } = deleteItems(before, [ids[0] ?? "", ids[2] ?? "", "unknown"]);
     expect(result.deleted).toBe(2);
+    expect(result.items.map((i) => i.title)).toEqual(["C", "A"]);
     expect(state.items.map((i) => i.title)).toEqual(["B"]);
   });
 
   it("returns the same state when nothing matched", () => {
     const before = withItems(["movies", "A"]);
     expect(deleteItems(before, ["unknown"]).state).toBe(before);
+  });
+});
+
+/** The ids of a state's items by title. */
+function idsOf(state: State, ...titles: string[]): string[] {
+  return titles.map((t) => state.items.find((i) => i.title === t)?.id ?? "missing");
+}
+
+describe("updateItems", () => {
+  it("sets status, rating, notes and tags, leaving defaults out", () => {
+    const before = withItems(["movies", "Dune"]);
+    const [id = ""] = idsOf(before, "Dune");
+    const set = updateItems(before, [id], {
+      status: "done",
+      rating: 5,
+      notes: " Loved it ",
+      tags: ["Sci-Fi", "sci-fi"],
+    });
+    expect(set.result).toMatchObject({ ok: true, updated: 1, before: [before.items[0]] });
+    expect(set.state.items[0]).toMatchObject({
+      status: "done",
+      rating: 5,
+      notes: "Loved it",
+      tags: ["sci-fi"],
+    });
+
+    const cleared = updateItems(set.state, [id], {
+      status: "planned",
+      rating: null,
+      notes: "",
+      tags: [],
+    });
+    expect(cleared.state.items[0]).toEqual(before.items[0]);
+  });
+
+  it("adds and removes tags on several items at once", () => {
+    let state = withItems(["movies", "A"], ["movies", "B"]);
+    const ids = idsOf(state, "A", "B");
+    state = updateItems(state, ids.slice(0, 1), { tags: ["old", "keep"] }).state;
+    const { state: next, result } = updateItems(state, ids, {
+      addTags: ["New"],
+      removeTags: ["OLD"],
+    });
+    expect(result).toMatchObject({ ok: true, updated: 2 });
+    expect(next.items.map((i) => [i.title, i.tags])).toEqual([
+      ["B", ["new"]],
+      ["A", ["keep", "new"]],
+    ]);
+  });
+
+  it("returns the same state and counts nothing when nothing changes", () => {
+    const before = withItems(["movies", "A"]);
+    const { state, result } = updateItems(before, [...idsOf(before, "A"), "unknown"], {
+      status: "planned",
+      removeTags: ["x"],
+    });
+    expect(state).toBe(before);
+    expect(result).toEqual({ ok: true, updated: 0, before: [] });
+  });
+
+  it("renames one item, refusing a title its list already holds", () => {
+    const before = withItems(["movies", "Dune"], ["movies", "Alien"]);
+    const [dune = "", alien = ""] = idsOf(before, "Dune", "Alien");
+    expect(updateItems(before, [dune], { title: ' "Dune: Part One" ' }).state.items[1]?.title).toBe(
+      "Dune: Part One",
+    );
+    expect(updateItems(before, [dune], { title: "DUNE" }).result).toMatchObject({ ok: true });
+    expect(updateItems(before, [dune], { title: "alien" }).result).toEqual({
+      ok: false,
+      error: "“alien” is already in this list.",
+    });
+    expect(updateItems(before, [dune], { title: " " }).result.ok).toBe(false);
+    expect(updateItems(before, [dune, alien], { title: "X" }).result.ok).toBe(false);
+  });
+});
+
+describe("moveItems", () => {
+  it("moves items, skipping titles the target list already holds", () => {
+    const before = withItems(
+      ["movies", "Dune"],
+      ["movies", "Alien"],
+      ["books", "dune"],
+      ["books", "Emma"],
+    );
+    const ids = idsOf(before, "Dune", "Alien", "Emma");
+    const { state, result } = moveItems(before, ids, "books");
+    expect(result).toMatchObject({ ok: true, moved: 1, skipped: 1 });
+    if (result.ok) expect(result.before.map((i) => i.title)).toEqual(["Alien"]);
+    expect(state.items.map((i) => [i.listId, i.title])).toEqual([
+      ["books", "Emma"],
+      ["books", "dune"],
+      ["books", "Alien"],
+      ["movies", "Dune"],
+    ]);
+  });
+
+  it("does not move two items with the same title into one list", () => {
+    const before = withItems(["movies", "Dune"], ["books", "Dune"]);
+    const { result } = moveItems(
+      before,
+      idsOf(before, "Dune").concat(before.items.map((i) => i.id)),
+      "anime",
+    );
+    expect(result).toMatchObject({ ok: true, moved: 1, skipped: 1 });
+  });
+
+  it("refuses an unknown list and leaves the state alone when nothing moves", () => {
+    const before = withItems(["movies", "Dune"]);
+    expect(moveItems(before, idsOf(before, "Dune"), "nope").result.ok).toBe(false);
+    expect(moveItems(before, idsOf(before, "Dune"), "movies").state).toBe(before);
+  });
+});
+
+describe("restoreItems", () => {
+  it("undoes a delete, putting items back where their dates belong", () => {
+    const before = withItems(["movies", "A"], ["movies", "B"], ["movies", "C"]);
+    const deleted = deleteItems(before, idsOf(before, "A", "C"));
+    const { state, result } = restoreItems(deleted.state, deleted.result.items);
+    expect(result).toEqual({ restored: 2, skipped: 0 });
+    expect(state.items).toEqual(before.items);
+  });
+
+  it("undoes an update and a move", () => {
+    const before = withItems(["movies", "A"], ["movies", "B"]);
+    const ids = idsOf(before, "A", "B");
+    const updated = updateItems(before, ids, { status: "done", addTags: ["x"] });
+    if (!updated.result.ok) throw new Error(updated.result.error);
+    expect(restoreItems(updated.state, updated.result.before).state.items).toEqual(before.items);
+
+    const moved = moveItems(before, ids, "books");
+    if (!moved.result.ok) throw new Error(moved.result.error);
+    expect(restoreItems(moved.state, moved.result.before).state.items).toEqual(before.items);
+  });
+
+  it("skips items whose list is gone or whose title is taken again", () => {
+    const before = withItems(["movies", "Dune"], ["books", "Emma"]);
+    const deleted = deleteItems(
+      before,
+      before.items.map((i) => i.id),
+    );
+    let state = deleteList(deleted.state, { id: "books" }).state;
+    state = addItem(state, { listId: "movies", title: "dune" }, env).state;
+    const { state: next, result } = restoreItems(state, deleted.result.items);
+    expect(result).toEqual({ restored: 0, skipped: 2 });
+    expect(next).toBe(state);
   });
 });
 

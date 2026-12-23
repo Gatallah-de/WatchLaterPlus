@@ -42,12 +42,42 @@ describe("background request handling", () => {
     const added = await handle({ type: "addItem", listId: "movies", title: "Dune" });
     expect(added).toMatchObject({ ok: true, added: true });
     const id = added.ok && "item" in added ? (added.item as { id: string }).id : "";
-    expect(await handle({ type: "deleteItems", ids: [id] })).toEqual({ ok: true, deleted: 1 });
+    expect(await handle({ type: "deleteItems", ids: [id] })).toMatchObject({
+      ok: true,
+      deleted: 1,
+      items: [{ id, title: "Dune" }],
+    });
     expect(await handle({ type: "deleteList", id: "books" })).toEqual({
       ok: true,
       deleted: 0,
       moved: 0,
     });
+  });
+
+  it("changes, moves and restores items, so that each change can be undone", async () => {
+    const { handle } = setup();
+    const added = await handle({ type: "addItem", listId: "movies", title: "Dune" });
+    const id = added.ok && "item" in added ? (added.item as { id: string }).id : "";
+
+    const updated = await handle({
+      type: "updateItems",
+      ids: [id],
+      details: { status: "done", rating: 4, tags: ["Sci-Fi"] },
+    });
+    expect(updated).toMatchObject({ ok: true, updated: 1, before: [{ id, title: "Dune" }] });
+    const moved = await handle({ type: "moveItems", ids: [id], listId: "books" });
+    expect(moved).toMatchObject({ ok: true, moved: 1, skipped: 0 });
+
+    const before = updated.ok && "before" in updated ? updated.before : [];
+    expect(await handle({ type: "restoreItems", items: before })).toEqual({
+      ok: true,
+      restored: 1,
+      skipped: 0,
+    });
+    const state = await handle({ type: "getState" });
+    expect(state.ok && "state" in state && state.state.items).toEqual([
+      { id, listId: "movies", title: "Dune", createdAt: expect.any(Number) as number },
+    ]);
   });
 
   it("imports a 1.x backup and reports what it holds", async () => {
