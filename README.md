@@ -1,22 +1,29 @@
 # WatchLater+
 
 A Chrome extension for saving titles you come across on the web (movies, books, anime, anything)
-into lists. Highlight a title, right-click, choose a list. Everything stays on your device.
+into lists. Highlight a title, right-click or press a shortcut, choose a list. Everything stays
+on your device.
 
-> **Status:** being rebuilt as version 2. Milestone M1 (TypeScript foundation) is in place;
+> **Status:** being rebuilt as version 2. Milestones M1 (foundation) and M2 (saving) are done;
 > see [docs/architecture.md](docs/architecture.md) for the design and the roadmap.
 
 ## Features
 
-- **Right-click to save:** _Add to WatchLater+ → Movies_ saves the selected text. _New list…_
-  creates a list and saves the selection to it.
+- **Right-click to save:** _Add to WatchLater+ → Movies_ saves the selected text and confirms in
+  the page, with Undo. _New list…_ asks for a name in the page and saves the selection to it.
+- **Keyboard shortcut:** <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> (changeable at
+  `chrome://extensions/shortcuts`) opens a small dialog for the selection: edit the title,
+  choose a list or create one.
+- **Where it came from:** each item keeps the page it was saved from, shown as a link.
 - **Clean titles:** whitespace, invisible characters and wrapping quotes are removed
   (`„Dune“` → `Dune`), while titles like `(500) Days of Summer` are left alone. A title a list
   already holds is not added twice, whatever its case or spacing.
 - **Popup:** everything you saved, newest first, with single and bulk delete.
 - **Settings page:** your lists with their items, new lists, deleting lists, CSV export per list
   or for all lists, and JSON backup and restore. Backups from version 1.x can be restored.
-- **Private:** data is kept in `chrome.storage.local`. The extension makes no network requests.
+- **Private:** data is kept in `chrome.storage.local` and the extension makes no network
+  requests. It has no access to any site: it sees a page only at the moment you save from it
+  (`activeTab`), so installing it shows no warning about your data on websites.
 
 ## Install from source
 
@@ -41,18 +48,20 @@ one.
 
 ## Development
 
-| Command                         | What it does                                                     |
-| ------------------------------- | ---------------------------------------------------------------- |
-| `npm run dev`                   | WXT dev mode: rebuilds and reloads the extension on every change |
-| `npm run build` / `npm run zip` | Builds `.output/chrome-mv3` / a zip of it                        |
-| `npm test`                      | Unit tests (Vitest)                                              |
-| `npm run test:e2e`              | Builds, then runs the end-to-end tests in Chromium (Playwright)  |
-| `npm run check`                 | Formatting, lint, type check and unit tests, as CI runs them     |
-| `npm run format`                | Formats everything with Prettier                                 |
+| Command            | What it does                                                                     |
+| ------------------ | -------------------------------------------------------------------------------- |
+| `npm run dev`      | WXT dev mode: rebuilds and reloads the extension on every change                 |
+| `npm run build`    | Builds `.output/chrome-mv3` and checks its permissions                           |
+| `npm run zip`      | A zip of the build                                                               |
+| `npm test`         | Unit tests (Vitest)                                                              |
+| `npm run test:e2e` | Builds the test variant, then runs the end-to-end tests in Chromium (Playwright) |
+| `npm run check`    | Formatting, lint, type check and unit tests, as CI runs them                     |
+| `npm run format`   | Formats everything with Prettier                                                 |
 
 The end-to-end tests need Playwright's Chromium once: `npx playwright install chromium`.
 Branded Chrome and Edge no longer load unpacked extensions from the command line, so the tests
-cannot use them.
+cannot use them. The tests run against a test variant of the build, described in
+[docs/architecture.md](docs/architecture.md#testing).
 
 ## Project layout
 
@@ -62,10 +71,12 @@ src/
   store/        the only code that reads and writes storage
   background/   request handling and the context menu (pure, unit-tested)
   messaging/    typed requests between pages and the background worker
-  entrypoints/  WXT entry points: background worker, content script, popup, options
+  entrypoints/  WXT entry points: background worker, overlay script, popup, options
+  overlay/      the dialog and toast injected into the page you save from
   ui/           DOM helpers and the stylesheet
 tests/          unit tests, mirroring src/
 e2e/            Playwright tests against the built extension
+scripts/        build checks
 ```
 
 ## License
