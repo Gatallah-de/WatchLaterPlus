@@ -1,0 +1,95 @@
+name: Release
+
+# Pushing a tag such as v2.0.0 builds, tests and publishes the extension as a zip.
+# The tag must match the version in package.json (which WXT writes into the manifest).
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch: # builds the zip as a workflow artifact without publishing
+  pull_request: # changes to this workflow are tried out (without publishing) before a tag
+    paths: [".github/workflows/release.yml", "package.json", "wxt.config.ts"]
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: Check version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        name: Read the project version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF_TYPE" == "tag" && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match the project version $version"
+            exit 1
+          fi
+
+  chrome:
+    name: Chrome and Edge
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Check
+        run: npm run check
+      - name: End-to-end tests
+        run: |
+          npx wxt build --mode e2e
+          npx playwright install --with-deps chromium
+          npx playwright test
+      # Last, so the e2e build cannot end up in the zip. The script after it checks that the
+      # manifest grants no site access.
+      - name: Build
+        run: npm run build
+      - name: Package
+        run: |
+          version=${{ needs.version.outputs.version }}
+          manifest=$(node -p "require('./.output/chrome-mv3/manifest.json').version")
+          if [[ "$manifest" != "$version" ]]; then
+            echo "::error::manifest version $manifest does not match $version"
+            exit 1
+          fi
+          mkdir -p dist
+          # manifest.json at the top of the zip: unzip it and choose the folder in
+          # chrome://extensions → Load unpacked.
+          (cd .output/chrome-mv3 && zip -r -X "../../dist/watchlater-plus-$version-chrome.zip" .)
+          unzip -l "dist/watchlater-plus-$version-chrome.zip"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: chrome
+          path: dist/*.zip
+          if-no-files-found: error
+
+  publish:
+    name: Publish release
+    if: github.ref_type == 'tag'
+    needs: [version, chrome]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        run: cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --title "WatchLater+ ${{ needs.version.outputs.version }}" \
+            --generate-notes

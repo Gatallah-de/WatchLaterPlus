@@ -4,9 +4,9 @@ A Chrome extension for saving titles you come across on the web (movies, books, 
 into lists. Highlight a title, right-click or press a shortcut, choose a list. Everything stays
 on your device.
 
-> **Status:** being rebuilt as version 2. Milestones M1 (foundation), M2 (saving), M3
-> (browsing) and M4 (details) are done; see [docs/architecture.md](docs/architecture.md) for
-> the design and the roadmap.
+> **Status:** version 2.0 is out: milestones M1 (foundation), M2 (saving), M3 (browsing) and
+> M4 (details). See [docs/architecture.md](docs/architecture.md) for the design and the
+> roadmap.
 
 ## Features
 
@@ -38,6 +38,14 @@ on your device.
   page only at the moment you save from it (`activeTab`), so installing it shows no warning
   about your data on websites.
 
+## Install
+
+Download `watchlater-plus-<version>-chrome.zip` from the
+[latest release](https://github.com/Gatallah-de/WatchLaterPlus/releases/latest) and unzip it.
+Open `chrome://extensions` (or `edge://extensions`), turn on **Developer mode**, click **Load
+unpacked** and choose the unzipped folder. `SHA256SUMS.txt` in the release lets you check the
+download.
+
 ## Install from source
 
 Requires Node.js 22.13 or later.
@@ -65,7 +73,7 @@ one.
 | ------------------ | -------------------------------------------------------------------------------- |
 | `npm run dev`      | WXT dev mode: rebuilds and reloads the extension on every change                 |
 | `npm run build`    | Builds `.output/chrome-mv3` and checks its permissions                           |
-| `npm run zip`      | A zip of the build                                                               |
+| `npm run zip`      | A zip of the build (releases are built by `.github/workflows/release.yml`)       |
 | `npm test`         | Unit tests (Vitest)                                                              |
 | `npm run test:e2e` | Builds the test variant, then runs the end-to-end tests in Chromium (Playwright) |
 | `npm run check`    | Formatting, lint, type check and unit tests, as CI runs them                     |

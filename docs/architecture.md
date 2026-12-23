@@ -196,7 +196,10 @@ the worker reaches them with plain `fetch` and the extension still has no host p
 
 ## Roadmap
 
-Version 2.0 is M0 to M4. Each milestone is one pull request with green CI.
+Version 2.0 is M0 to M4. Each milestone is one pull request with green CI. Pushing a tag
+`vX.Y.Z` that matches `package.json` runs `.github/workflows/release.yml`: the checks and
+end-to-end tests, the production build with its manifest check, then a GitHub release with
+`watchlater-plus-X.Y.Z-chrome.zip`, `SHA256SUMS.txt` and generated notes.
 
 | Milestone | Scope                                                                                                                                                                                                                                                    | Status          |
 | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
@@ -204,6 +207,6 @@ Version 2.0 is M0 to M4. Each milestone is one pull request with green CI.
 | **M1**    | WXT, TypeScript, Vitest, ESLint, Prettier, Playwright and CI. Core logic ported with tests. One serialised writer; versioned data with migration from 1.x. Feature parity with 1.x and its bugs fixed                                                    | done (#2)       |
 | **M2**    | Saving: keyboard shortcut next to the context menu; on-demand injection (`activeTab` + `scripting`) instead of the all-sites content script; in-page dialog and toast with Undo in a shadow root; the source page's URL and title saved (data version 5) | done (#3)       |
 | **M3**    | Browsing: a side panel in Preact instead of the popup; search and filters; status (planned, in progress, done), rating, notes and tags (data version 6); moving items between lists; bulk actions; undo; favicons next to sources                        | done (#4)       |
-| **M4**    | Details: cover, year and creator looked up from Open Library and AniList (no API key needed), optionally TMDB with the user's own key kept in extension storage; results cached; works offline                                                           | this PR         |
+| **M4**    | Details: cover, year and creator looked up from Open Library and AniList (no API key needed), optionally TMDB with the user's own key kept in extension storage; results cached; works offline                                                           | done (#5)       |
 | M5        | Import from Letterboxd and Goodreads; Markdown export; optional sync through `storage.sync`                                                                                                                                                              | later, optional |
-| M6        | Firefox build, release workflow, store listing and privacy policy                                                                                                                                                                                        | later, optional |
+| M6        | Firefox build, store listing and privacy policy (the release workflow came with 2.0)                                                                                                                                                                     | later, optional |
